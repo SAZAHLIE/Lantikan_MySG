@@ -18,6 +18,12 @@ from mysg_core import (
     MYSG_JAWATANKUASA_J
 )
 
+# Sokongan selamat (fallback) jika auto-binding Jawatankuasa wujud dalam mysg_core
+try:
+    from mysg_core import inject_auto_jawatankuasa
+except ImportError:
+    inject_auto_jawatankuasa = None
+
 # SENARAI SUBJEK RASMI KPM MENGIKUT PERINGKAT
 SUBJEK_KPM_SR = [
     "", "Bahasa Melayu", "Bahasa Inggeris", "Matematik", "Sains",
@@ -55,6 +61,14 @@ def to_clean_int(val):
     except Exception:
         return 0
 
+def to_clean_float(val, default=0.0):
+    if val is None or pd.isna(val):
+        return default
+    try:
+        return float(val)
+    except Exception:
+        return default
+
 def render_tab_5(school_info):
     """Menjana kandungan Tab 5: Penyelarasan Agihan Tugas Kakitangan."""
     st.subheader("⚙️ Penetapan Semula Agihan Tugas & Transisi Sesi Baharu")
@@ -82,20 +96,36 @@ def render_tab_5(school_info):
         st.warning("⚠️ Tiada data kakitangan ditemui. Sila muat naik CSV di Tab 1 terlebih dahulu.")
         return
 
-    # PASTIKAN LAJUR TEKS BERJENIS 'OBJECT' UNTUK MENGELAKKAN LOSS-SETITEM ERROR
-    df_staff = raw_df.copy()
+    # RESET INDEKS SECARA BERSIH (0, 1, 2...) SUPAYA SEPADAN 100% DENGAN SENARAI PYTHON (LIST)
+    df_staff = raw_df.copy().reset_index(drop=True)
     for col in df_staff.columns:
         if str(col).startswith(('Subjek_', 'Kelas_', 'Kod_P_', 'Detail_P_', 'Kod_J_', 'Detail_J_', 'Kod_H_', 'Detail_H_')):
             df_staff[col] = df_staff[col].astype(object)
 
+    # Tapis nilai kosong atau 'nan' daripada senarai pilihan nama staf
+    valid_names = [
+        str(n).strip() for n in df_staff['Nama'].dropna().tolist()
+        if str(n).strip() and str(n).strip().lower() not in ['nan', 'none', 'null']
+    ]
+
+    if not valid_names:
+        st.warning("⚠️ Tiada nama kakitangan yang sah ditemui dalam pangkalan data.")
+        return
+
     selected_staf_name = st.selectbox(
         "Pilih Kakitangan untuk Kemaskini Tugas:",
-        options=df_staff['Nama'].tolist(),
+        options=valid_names,
         key=f"select_reassign_staf_{data_ver}"
     )
 
-    staf_row = df_staff[df_staff['Nama'] == selected_staf_name].iloc[0]
-    staf_index = df_staff[df_staff['Nama'] == selected_staf_name].index[0]
+    matched_rows = df_staff[df_staff['Nama'].astype(str).str.strip() == str(selected_staf_name).strip()]
+    if matched_rows.empty:
+        st.error("❌ Rekod kakitangan tidak ditemui. Sila pilih semula.")
+        return
+
+    # Pastikan staf_index ialah Python int tulen (mengelakkan TypeError pada df_dict_list[staf_index])
+    staf_index = int(matched_rows.index[0])
+    staf_row = matched_rows.iloc[0]
 
     # RINGKASAN PROFIL & BEBAN KERJA SEMASA
     col_info, col_metrics = st.columns(2)
@@ -109,18 +139,18 @@ def render_tab_5(school_info):
 
     with col_metrics:
         st.markdown("##### 📊 Beban Kerja Semasa:")
-        waktu_pdp = float(staf_row.get('JUMLAH_WAKTU_PDP', 0.0) or 0.0)
-        jam_pdp = float(staf_row.get('JUMLAH_JAM_PDP', 0.0) or 0.0)
-        jam_h = float(staf_row.get('JUMLAH_JAM_PORTFOLIO_H', 0.0) or 0.0)
-        jam_p = float(staf_row.get('JUMLAH_JAM_PORTFOLIO_P', 0.0) or 0.0)
-        jam_j = float(staf_row.get('JUMLAH_JAM_JAWATANKUASA', 0.0) or 0.0)
-        total_jam = float(staf_row.get('JUMLAH_BEBAN_KESELURAHAN', jam_pdp + jam_h + jam_p + jam_j) or 0.0)
+        waktu_pdp = to_clean_float(staf_row.get('JUMLAH_WAKTU_PDP', 0.0))
+        jam_pdp = to_clean_float(staf_row.get('JUMLAH_JAM_PDP', 0.0))
+        jam_h = to_clean_float(staf_row.get('JUMLAH_JAM_PORTFOLIO_H', 0.0))
+        jam_p = to_clean_float(staf_row.get('JUMLAH_JAM_PORTFOLIO_P', 0.0))
+        jam_j = to_clean_float(staf_row.get('JUMLAH_JAM_JAWATANKUASA', 0.0))
+        total_jam = to_clean_float(staf_row.get('JUMLAH_BEBAN_KESELURAHAN'), default=(jam_pdp + jam_h + jam_p + jam_j))
 
         st.write(f"• **Waktu PdP:** {int(waktu_pdp)} waktu ({jam_pdp:.1f} jam)")
         st.write(f"• **Jam Portfolio Hakiki (H):** {jam_h:.1f} jam")
         st.write(f"• **Jam Portfolio (P):** {jam_p:.1f} jam")
         st.write(f"• **Jam Jawatankuasa (J):** {jam_j:.1f} jam")
-        status_tag = "🟢 SEIMBANG" if 35 <= total_jam <= 50 else ("🔴 TINGGI" if total_jam > 50 else "🟡 OPTIMUM")
+        status_tag = "🟢 SEIMBANG" if 37.0 <= total_jam <= 45.0 else ("🔴 TINGGI" if total_jam > 45.0 else "🔵 RINGAN / OPTIMUM")
         st.write(f"• **Jumlah Beban Keseluruhan:** **{total_jam:.1f} JAM** ({status_tag})")
 
     st.markdown("<hr style='margin: 15px 0;'>", unsafe_allow_html=True)
@@ -135,8 +165,8 @@ def render_tab_5(school_info):
 
     with st.form(key=f"form_reassign_{staf_index}_{data_ver}", clear_on_submit=False):
 
-        # A. KOD H (HAKIKI) - BAHAGIAN BARU
-        with st.expander(f"💼 A. Portfolio Berjawatan Hakiki (Kod H)", expanded=True):
+        # A. KOD H (HAKIKI)
+        with st.expander("💼 A. Portfolio Berjawatan Hakiki (Kod H)", expanded=True):
             st.caption("Pilih Jawatan Hakiki Utama. Kod HR (Rendah) atau HM (Menengah) dijana secara automatik.")
             
             ch1, ch2 = st.columns([2, 2])
@@ -160,8 +190,8 @@ def render_tab_5(school_info):
 
         # B. PDP
         pdp_re_inputs = {}
-        if staf_row.get('Kumpulan') == "Guru":
-            max_pdp = st.session_state['re_pdp_batch']
+        max_pdp = st.session_state['re_pdp_batch']
+        if str(staf_row.get('Kumpulan', 'Guru')).strip() == "Guru":
             with st.expander(f"📖 B. Pengajaran & Pembelajaran (PdP) — (Paparan 1 hingga {max_pdp})", expanded=True):
                 st.caption("Kemaskini Subjek, Kelas, dan Bilangan Waktu (Nombor Bulat sahaja).")
                 for i in range(1, max_pdp + 1):
@@ -238,11 +268,27 @@ def render_tab_5(school_info):
         btn_save_reassign = st.form_submit_button("💾 Simpan & Kemaskini Penyelarasan Tugas Kakitangan", type="primary", use_container_width=True)
 
         if btn_save_reassign:
-            if pin_pengesahan_3 != school_info.get('admin_pin', '1234'):
+            expected_pin = str(school_info.get('admin_pin', '1234') or '1234').strip()
+            if str(pin_pengesahan_3).strip() != expected_pin:
                 st.error("🔒 PIN Pengesahan salah! Akses ditolak. Hanya pentadbir yang sah dibenarkan merombak tugas.")
             else:
                 df_dict_list = df_staff.to_dict(orient='records')
-                target_dict = df_dict_list[staf_index]
+                
+                # Semakan berganda: guna indeks int yang sah, atau cari mengikut padanan Nama
+                target_dict = None
+                if isinstance(staf_index, int) and 0 <= staf_index < len(df_dict_list):
+                    if str(df_dict_list[staf_index].get('Nama', '')).strip() == str(selected_staf_name).strip():
+                        target_dict = df_dict_list[staf_index]
+                
+                if target_dict is None:
+                    for item in df_dict_list:
+                        if str(item.get('Nama', '')).strip() == str(selected_staf_name).strip():
+                            target_dict = item
+                            break
+
+                if target_dict is None:
+                    st.error("❌ Ralat: Rekod kakitangan tidak dapat dipadankan untuk simpanan.")
+                    st.stop()
 
                 # --- 1. KEMASKINI KOD H (HAKIKI) & JAWATAN ---
                 kh_val = to_clean_str(h_re_input_kod)
@@ -250,14 +296,13 @@ def render_tab_5(school_info):
                 target_dict['Kod_H_1'] = kh_val if kh_val else None
                 target_dict['Detail_H_1'] = dh_val if dh_val else None
                 
-                # Segerakkan nama jawatan supaya laporan dan surat lantikan turut berubah
                 if kh_val:
                     target_dict['Jawatan'] = kh_val
                     target_dict['Tugas_Hakiki'] = kh_val
 
                 # --- 2. KEMASKINI PDP ---
                 total_waktu_calc = 0
-                if staf_row.get('Kumpulan') == "Guru":
+                if str(staf_row.get('Kumpulan', 'Guru')).strip() == "Guru":
                     for i in range(1, 16):
                         if i <= max_pdp:
                             s_val = to_clean_str(pdp_re_inputs.get(f'Subjek_{i}'))
@@ -277,6 +322,7 @@ def render_tab_5(school_info):
                 target_dict['JUMLAH_WAKTU_PDP'] = float(total_waktu_calc)
 
                 # --- 3. KEMASKINI PORTFOLIO P ---
+                p_codes_collected = []
                 for i in range(1, 16):
                     if i <= max_p:
                         kp_val = to_clean_str(p_re_inputs.get(f'Kod_P_{i}'))
@@ -288,7 +334,13 @@ def render_tab_5(school_info):
                     target_dict[f'Kod_P_{i}'] = kp_val if kp_val else None
                     target_dict[f'Detail_P_{i}'] = dp_val if dp_val else None
 
-                # --- 4. KEMASKINI JAWATANKUASA J ---
+                    if kp_val:
+                        clean_kp = kp_val.split('|')[0].strip().replace('PR', 'P').replace('PM', 'P')
+                        p_codes_collected.append(clean_kp)
+
+                # --- 4. KEMASKINI JAWATANKUASA J (DENGAN SOKONGAN AUTO-BINDING) ---
+                j_codes_collected = []
+                j_details_collected = []
                 for i in range(1, 16):
                     if i <= max_j:
                         kj_val = to_clean_str(j_re_inputs.get(f'Kod_J_{i}'))
@@ -297,8 +349,39 @@ def render_tab_5(school_info):
                         kj_val = to_clean_str(target_dict.get(f'Kod_J_{i}'))
                         dj_val = to_clean_str(target_dict.get(f'Detail_J_{i}'))
 
-                    target_dict[f'Kod_J_{i}'] = kj_val if kj_val else None
-                    target_dict[f'Detail_J_{i}'] = dj_val if dj_val else None
+                    if kj_val:
+                        clean_kj = kj_val.split('|')[0].strip().replace('JR', 'J').replace('JM', 'J')
+                        j_codes_collected.append(clean_kj)
+                        j_details_collected.append({'kod': clean_kj, 'raw_kj': kj_val, 'raw_dj': dj_val})
+
+                if callable(inject_auto_jawatankuasa):
+                    final_j_codes = inject_auto_jawatankuasa(p_codes_collected, j_codes_collected)
+                    for i in range(1, 16):
+                        if i <= len(final_j_codes):
+                            curr_j = final_j_codes[i - 1]
+                            existing_detail = next((item for item in j_details_collected if item['kod'] == curr_j), None)
+                            if existing_detail:
+                                target_dict[f'Kod_J_{i}'] = existing_detail['raw_kj']
+                                target_dict[f'Detail_J_{i}'] = existing_detail['raw_dj'] if existing_detail['raw_dj'] else None
+                            else:
+                                formatted_code = curr_j.replace('J', prefix_j)
+                                j_name = MYSG_JAWATANKUASA_J.get(curr_j, ("", 1.0))[0]
+                                target_dict[f'Kod_J_{i}'] = f"{formatted_code} | {j_name}"
+                                target_dict[f'Detail_J_{i}'] = "Diserap Secara Automatik"
+                        else:
+                            target_dict[f'Kod_J_{i}'] = None
+                            target_dict[f'Detail_J_{i}'] = None
+                else:
+                    for i in range(1, 16):
+                        if i <= max_j:
+                            kj_val = to_clean_str(j_re_inputs.get(f'Kod_J_{i}'))
+                            dj_val = to_clean_str(j_re_inputs.get(f'Detail_J_{i}'))
+                        else:
+                            kj_val = to_clean_str(target_dict.get(f'Kod_J_{i}'))
+                            dj_val = to_clean_str(target_dict.get(f'Detail_J_{i}'))
+
+                        target_dict[f'Kod_J_{i}'] = kj_val if kj_val else None
+                        target_dict[f'Detail_J_{i}'] = dj_val if dj_val else None
 
                 # --- 5. SIMPAN DAN KIRA SEMULA ---
                 try:
