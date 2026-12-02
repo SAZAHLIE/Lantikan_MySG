@@ -12,12 +12,16 @@ SYSTEM_NAME = "MySG KPM: Sistem Pengurusan & Analisis Beban Kerja"
 SYSTEM_VERSION = "1.0.0"
 SYSTEM_RELEASE_DATE = "18 Oktober 2026"
 
-# GRED RASMI KPM
+# GRED RASMI KPM (SOKONGAN GRED SSPA BAHARU & SSM)
 GRED_RASMI_KPM = [
+    "DG15", "DG14", "DG13", "DG12", "DG10", "DG9", "DG7", "DG6", "DG5",
     "DG54", "DG52", "DG48", "DG44", "DG42", "DG41", "DG38", "DG34", "DG32", "DG29",
+    "N12", "N10", "N9", "N7", "N6", "N5", "N2", "N1",
     "N36", "N32", "N29", "N22", "N19", "N11",
-    "FA32", "FA29", "FT29", "FT19",
-    "W29", "W19", "H19", "N1"
+    "FA7", "FA6", "FA5", "FA32", "FA29",
+    "FT5", "FT1", "FT29", "FT19",
+    "W9", "W5", "W29", "W19",
+    "H5", "H1", "H19"
 ]
 
 # JAWATAN RASMI KPM
@@ -29,7 +33,7 @@ JAWATAN_RASMI_KPM = [
     "PEMBANTU PENGURUSAN MURID", "JURUTEKNIK KOMPUTER", "PEMBANTU OPERASI"
 ]
 
-# MAPPING PORTFOLIO HAKIKI (H) - SEKOLAH RENDAH 
+# MAPPING PORTFOLIO HAKIKI (H) - SEKOLAH RENDAH (TAPAK ASAS JADUAL 3 MYSG)
 MYSG_PORTFOLIO_H_SR = {
     "HR01": ("Guru Besar (PGB)", 37.5),
     "HR02": ("Guru Penolong Kanan Pentadbiran", 34.0),
@@ -52,7 +56,7 @@ MYSG_PORTFOLIO_H_SR = {
     "HR19": ("Guru Program Integrasi / Pendidikan Khas (PPKI)", 10.0),
     "HR20": ("Guru Kod Braille", 10.0),
     "HR21": ("Guru Kod Tangan", 10.0),
-    "HR22": ("Guru Bimbingan (GBK)", 38.0), 
+    "HR22": ("Guru Bimbingan (GBK)", 38.0),
     "HR23": ("Guru Kaunseling (K9)", 38.0),
     "HR24": ("Pembantu Tadbir (P/O)", 40.0),
     "HR25": ("Pembantu Tadbir (Kewangan)", 40.0),
@@ -70,7 +74,7 @@ MYSG_PORTFOLIO_H_SR = {
     "HR37": ("Pembantu Kemahiran (SKPK)", 40.0)
 }
 
-# MAPPING PORTFOLIO HAKIKI (H) - SEKOLAH MENENGAH
+# MAPPING PORTFOLIO HAKIKI (H) - SEKOLAH MENENGAH (TAPAK ASAS JADUAL 3 MYSG)
 MYSG_PORTFOLIO_H_SM = {
     "HM01": ("Pengetua (PGB)", 37.5),
     "HM02": ("Guru Penolong Kanan Pentadbiran", 34.0),
@@ -149,60 +153,59 @@ MYSG_PORTFOLIO_H_SM = {
     "HM75": ("Pegawai Dietetik", 40.0)
 }
 
-# MAPPING PORTFOLIO P DENGAN PEMBERAT ANALITIKAL
+# MAPPING PORTFOLIO P (DILARASKAN SELARAS SKALA JADUAL 3 MYSG 37.0 - 45.0 JAM)
 MYSG_PORTFOLIO_P = {
-    "P01": ("Guru Kelas", 4.5),
-    "P02": ("Guru Bertugas Harian", 3.0),
-    "P03": ("Penyelaras PPKI Lantikan Dalaman", 5.0),
-    "P04": ("Setiausaha Latihan dalam Perkhidmatan", 2.5),
-    "P05": ("Penyelaras Tahun/Tingkatan", 2.5),
-    "P06": ("Setiausaha Jawatankuasa", 1.5),
-    "P07": ("Guru Bimbingan Lantikan Dalaman", 4.0),
-    "P08": ("Ketua Panitia", 4.0),
-    "P09": ("Setiausaha Peperiksaan Dalaman", 5.0),
-    "P10": ("Setiausaha Peperiksaan Awam", 7.0),
-    "P11": ("Penyelaras ICT Lantikan Dalaman", 3.5),
-    "P12": ("Penyelaras Pusat Sumber Sekolah Lantikan Dalaman", 3.5),
-    "P13": ("Guru Resos Masalah Penglihatan", 3.5),
-    "P14": ("Ketua Guru Disiplin", 6.0),
-    "P15": ("Penyelaras Skim Pinjaman Buku Teks", 4.0),
-    "P16": ("Warden Asrama", 12.0),
-    "P17": ("Setiausaha Sukan", 5.0),
-    "P18": ("Penyelaras Unit-Unit Kokurikulum", 2.5),
-    "P19": ("Guru Penasihat Unit-Unit Kokurikulum", 2.5),
-    "P30": ("Penyelaras Unit-Unit Lain", 2.5)
+    "P01": ("Guru Kelas", 3.5),
+    "P02": ("Guru Bertugas Harian", 2.0),
+    "P03": ("Penyelaras PPKI Lantikan Dalaman", 3.5),
+    "P04": ("Setiausaha Latihan dalam Perkhidmatan", 2.0),
+    "P05": ("Penyelaras Tahun/Tingkatan", 2.0),
+    "P06": ("Setiausaha Jawatankuasa", 1.0),
+    "P07": ("Guru Bimbingan Lantikan Dalaman", 3.0),
+    "P08": ("Ketua Panitia", 3.0),
+    "P09": ("Setiausaha Peperiksaan Dalaman", 3.5),
+    "P10": ("Setiausaha Peperiksaan Awam", 5.0),
+    "P11": ("Penyelaras ICT Lantikan Dalaman", 2.5),
+    "P12": ("Penyelaras Pusat Sumber Sekolah Lantikan Dalaman", 2.5),
+    "P13": ("Guru Resos Masalah Penglihatan", 2.5),
+    "P14": ("Ketua Guru Disiplin", 4.5),
+    "P15": ("Penyelaras Skim Pinjaman Buku Teks", 3.0),
+    "P16": ("Warden Asrama", 8.0),
+    "P17": ("Setiausaha Sukan", 3.5),
+    "P18": ("Penyelaras Unit-Unit Kokurikulum", 2.0),
+    "P19": ("Guru Penasihat Unit-Unit Kokurikulum", 1.5),
+    "P30": ("Penyelaras Unit-Unit Lain", 1.5)
 }
 
-# MAPPING JAWATANKUASA J DENGAN PEMBERAT ANALITIKAL
+# MAPPING JAWATANKUASA J (DILARASKAN SELARAS SKALA JADUAL 3 MYSG 37.0 - 45.0 JAM)
 MYSG_JAWATANKUASA_J = {
-    "J01": ("JK Pengurusan Sekolah", 2.0),
-    "J02": ("JK Pengurusan Maklumat Sekolah", 1.5),
-    "J03": ("JK Pengurusan Sumber Manusia", 1.5),
-    "J04": ("JK Pengurusan Kewangan, Akaun dan Aset Sekolah", 2.0),
-    "J05": ("JK Standard Kualiti Pendidikan Malaysia", 1.5),
-    "J06": ("JK Pendidikan Khas Sekolah", 1.5),
-    "J07": ("JK Pengurusan Prasekolah", 1.5),
-    "J08": ("JK Pengurusan Bencana Sekolah", 1.0),
-    "J09": ("JK Persatuan Ibu Bapa dan Guru (PIBG)", 1.5),
-    "J10": ("JK Kelab Kebajikan Guru dan Kakitangan", 1.5),
-    "J11": ("JK Pengurusan Murid Orang Asli", 1.5),
-    "J12": ("JK Pengurusan Kurikulum", 2.0),
-    "J13": ("JK Panitia Mata Pelajaran", 2.0),
-    "J14": ("JK Pentaksiran", 2.0),
-    "J15": ("JK Pengurusan Sumber dan Teknologi Pendidikan", 1.5),
-    "J16": ("JK Pengurusan Hal Ehwal Murid (HEM)", 2.0),
-    "J17": ("JK Pengurusan Disiplin Murid", 2.0),
-    "J18": ("JK Pengurusan 3K (Kebersihan, Kesihatan dan Keselamatan)", 1.5),
-    "J19": ("JK Bimbingan dan Kaunseling", 1.5),
-    "J20": ("JK Pengurusan Asrama", 2.0),
-    "J21": ("JK Pengurusan Kokurikulum", 2.0),
-    "J22": ("JK Pembangunan Sukan Sekolah", 1.5),
-    "J23": ("JK Sukan Tahunan Sekolah", 1.0)
+    "J01": ("JK Pengurusan Sekolah", 1.0),
+    "J02": ("JK Pengurusan Maklumat Sekolah", 1.0),
+    "J03": ("JK Pengurusan Sumber Manusia", 1.0),
+    "J04": ("JK Pengurusan Kewangan, Akaun dan Aset Sekolah", 1.0),
+    "J05": ("JK Standard Kualiti Pendidikan Malaysia", 1.0),
+    "J06": ("JK Pendidikan Khas Sekolah", 1.0),
+    "J07": ("JK Pengurusan Prasekolah", 1.0),
+    "J08": ("JK Pengurusan Bencana Sekolah", 0.5),
+    "J09": ("JK Persatuan Ibu Bapa dan Guru (PIBG)", 1.0),
+    "J10": ("JK Kelab Kebajikan Guru dan Kakitangan", 0.5),
+    "J11": ("JK Pengurusan Murid Orang Asli", 1.0),
+    "J12": ("JK Pengurusan Kurikulum", 1.0),
+    "J13": ("JK Panitia Mata Pelajaran", 1.0),
+    "J14": ("JK Pentaksiran", 1.0),
+    "J15": ("JK Pengurusan Sumber dan Teknologi Pendidikan", 1.0),
+    "J16": ("JK Pengurusan Hal Ehwal Murid (HEM)", 1.0),
+    "J17": ("JK Pengurusan Disiplin Murid", 1.0),
+    "J18": ("JK Pengurusan 3K (Kebersihan, Kesihatan dan Keselamatan)", 1.0),
+    "J19": ("JK Bimbingan dan Kaunseling", 1.0),
+    "J20": ("JK Pengurusan Asrama", 1.0),
+    "J21": ("JK Pengurusan Kokurikulum", 1.0),
+    "J22": ("JK Pembangunan Sukan Sekolah", 1.0),
+    "J23": ("JK Sukan Tahunan Sekolah", 0.5)
 }
 
 # ========================================================================
 # PEMETAAN AUTO-BINDING KOD P KEPADA KOD J (MENGELAKKAN DOUBLE-COUNTING)
-# Berdasarkan format kod generik P dan J yang dikendalikan oleh enjin 
 # ========================================================================
 MYSG_P_TO_J_AUTO_MAP = {
     "P01": ["J16", "J19"],          # Guru Kelas -> JK HEM, JK B&K
@@ -211,6 +214,17 @@ MYSG_P_TO_J_AUTO_MAP = {
     "P19": ["J21", "J22"]           # Penasihat Kokurikulum -> JK Koko, JK Sukan
 }
 
+def is_empty_val(val):
+    if val is None or pd.isna(val):
+        return True
+    v = str(val).strip().lower()
+    return v in ["", "nan", "none", "null", "-", "none | none"]
+
+def extract_code(val):
+    if is_empty_val(val):
+        return ""
+    return str(val).split('|')[0].strip().upper()
+
 def inject_auto_jawatankuasa(p_codes_list, current_j_codes_list):
     """
     Menyemak senarai Kod P semasa dan memasukkan Kod J yang berkaitan secara automatik
@@ -218,13 +232,13 @@ def inject_auto_jawatankuasa(p_codes_list, current_j_codes_list):
     """
     updated_j_codes = list(current_j_codes_list)
     for p_code in p_codes_list:
-        clean_p = p_code.replace('PR', 'P').replace('PM', 'P')
+        clean_p = extract_code(p_code).replace('PR', 'P').replace('PM', 'P')
         if clean_p in MYSG_P_TO_J_AUTO_MAP:
             tied_j_codes = MYSG_P_TO_J_AUTO_MAP[clean_p]
             for j_code in tied_j_codes:
                 if j_code not in updated_j_codes:
                     updated_j_codes.append(j_code)
-                    
+
     updated_j_codes = [j for j in updated_j_codes if j]
     return updated_j_codes[:15]
 
@@ -238,34 +252,33 @@ def determine_kategori_staf(row):
 
     gred = str(row.get('Gred', '')).upper().strip()
     jawatan = str(row.get('Jawatan', '')).upper().strip()
-    kod_h = str(row.get('Kod_H_1', '')).upper().strip()
+    kod_h = extract_code(row.get('Kod_H_1', ''))
     detail_h = str(row.get('Detail_H_1', '')).upper().strip()
 
     if any(gred.startswith(prefix) for prefix in ['DG', 'DC', 'UD']):
         return 'Guru'
 
-    kata_kunci_guru = ['GURU', 'PENGETUA', 'GURU BESAR', 'PENOLONG KANAN', 'PK ', 'GDM', 'GAB', 'GBK', 'GPM']
+    kata_kunci_guru = ['GURU', 'PENGETUA', 'GURU BESAR', 'PENOLONG KANAN', 'PK ', 'GDM', 'GAB', 'GBK', 'GPM', 'GKMP']
     if any(k in jawatan or k in detail_h for k in kata_kunci_guru):
         return 'Guru'
 
-    if (kod_h.startswith('HR') or kod_h.startswith('HM')):
+    if kod_h.startswith('HR'):
         try:
-            num_code = int(kod_h.replace('HR', '').replace('HM', '').strip())
-            if num_code < 24:
+            num_code = int(kod_h.replace('HR', '').strip())
+            if num_code <= 23:
+                return 'Guru'
+        except ValueError:
+            pass
+
+    if kod_h.startswith('HM'):
+        try:
+            num_code = int(kod_h.replace('HM', '').strip())
+            if num_code <= 52:
                 return 'Guru'
         except ValueError:
             pass
 
     return 'Anggota Kumpulan Pelaksana'
-
-def is_empty_val(val):
-    v = str(val).strip().lower()
-    return v in ["", "nan", "none", "null", "-"]
-
-def extract_code(val):
-    if is_empty_val(val):
-        return ""
-    return str(val).split('|')[0].strip().upper()
 
 def calculate_workload_df(df, jenis_sekolah="Sekolah Rendah"):
     if df is None or df.empty:
@@ -298,6 +311,9 @@ def calculate_workload_df(df, jenis_sekolah="Sekolah Rendah"):
         kod_raw = extract_code(row.get('Kod_H_1', ''))
         if kod_raw in mapping_h:
             return mapping_h[kod_raw][1]
+        jaw_kod = extract_code(row.get('Jawatan', ''))
+        if jaw_kod in mapping_h:
+            return mapping_h[jaw_kod][1]
         return 0.0
 
     df_out['JUMLAH_JAM_PORTFOLIO_H'] = df_out.apply(get_jam_h, axis=1)
@@ -307,57 +323,59 @@ def calculate_workload_df(df, jenis_sekolah="Sekolah Rendah"):
     def get_jam_p(row):
         total_p = 0.0
         for pc in p_cols:
-            kod_raw = str(row.get(pc, '')).strip()
+            kod_raw = row.get(pc, '')
             if is_empty_val(kod_raw):
                 continue
             mapped_kod = extract_code(kod_raw).replace('PR', 'P').replace('PM', 'P')
             if mapped_kod in MYSG_PORTFOLIO_P:
                 total_p += MYSG_PORTFOLIO_P[mapped_kod][1]
             elif mapped_kod:
-                total_p += 1.5
+                total_p += 1.0
         return total_p
 
     df_out['JUMLAH_JAM_PORTFOLIO_P'] = df_out.apply(get_jam_p, axis=1) if p_cols else 0.0
 
-    # 5. Hitung Jam Jawatankuasa J (Dengan Logik Anti-Double-Count)
+    # 5. Hitung Jam Jawatankuasa J (Dengan Logik Anti-Double-Count & Anti-Duplikasi)
     j_cols = [c for c in df_out.columns if c.startswith('Kod_J_')]
     def get_jam_j(row):
         total_j = 0.0
-        
+
         # Dapatkan senarai Kod P generik semasa
         current_p_codes = []
         for pc in p_cols:
-            p_raw = str(row.get(pc, '')).strip()
+            p_raw = row.get(pc, '')
             if not is_empty_val(p_raw):
                 mapped_p = extract_code(p_raw).replace('PR', 'P').replace('PM', 'P')
                 current_p_codes.append(mapped_p)
-                
-        # Dapatkan senarai Kod J generik yang 'diserap' oleh Pakej Kod P
-        absorbed_j_codes = []
+
+        # Dapatkan senarai Kod J generik yang diserap oleh Pakej Kod P
+        absorbed_j_codes = set()
         for p_code in current_p_codes:
             if p_code in MYSG_P_TO_J_AUTO_MAP:
-                absorbed_j_codes.extend(MYSG_P_TO_J_AUTO_MAP[p_code])
+                absorbed_j_codes.update(MYSG_P_TO_J_AUTO_MAP[p_code])
 
+        seen_j_codes = set()
         for jc in j_cols:
-            kod_raw = str(row.get(jc, '')).strip()
+            kod_raw = row.get(jc, '')
             if is_empty_val(kod_raw):
                 continue
-            
+
             mapped_kod = extract_code(kod_raw).replace('JR', 'J').replace('JM', 'J')
-            
-            # LOGIK PENTING: Sifarkan jam jika Kod J diserap dalam pakej Kod P
-            if mapped_kod in absorbed_j_codes:
+
+            # Abaikan jika Kod J berulang dalam baris yang sama atau telah diserap oleh Kod P
+            if mapped_kod in absorbed_j_codes or mapped_kod in seen_j_codes:
                 continue
-                
+            seen_j_codes.add(mapped_kod)
+
             if mapped_kod in MYSG_JAWATANKUASA_J:
                 total_j += MYSG_JAWATANKUASA_J[mapped_kod][1]
             elif mapped_kod:
-                total_j += 1.0
+                total_j += 0.5
         return total_j
 
     df_out['JUMLAH_JAM_JAWATANKUASA'] = df_out.apply(get_jam_j, axis=1) if j_cols else 0.0
 
-    # 6. Hitung Jumlah Beban Keseluruhan (Gabungan PdP + Tapak Asas + P + J)
+    # 6. Hitung Jumlah Beban Keseluruhan (Gabungan PdP + Tapak Asas H + P + J)
     df_out['JUMLAH_BEBAN_KESELURAHAN'] = (
         df_out['JUMLAH_JAM_PDP'] +
         df_out['JUMLAH_JAM_PORTFOLIO_H'] +
@@ -365,7 +383,7 @@ def calculate_workload_df(df, jenis_sekolah="Sekolah Rendah"):
         df_out['JUMLAH_JAM_JAWATANKUASA']
     )
 
-    # 7. Susun Semula
+    # 7. Susun Semula Lajur
     cols = list(df_out.columns)
     if 'Kumpulan' in cols:
         cols.remove('Kumpulan')
@@ -389,7 +407,7 @@ def calculate_summary_metrics(df):
 
     total_staf = len(df)
     kategori_col = 'Kumpulan' if 'Kumpulan' in df.columns else 'Kategori_Staf'
-    
+
     df_guru = df[df[kategori_col] == 'Guru']
     df_akp = df[df[kategori_col] == 'Anggota Kumpulan Pelaksana']
 
