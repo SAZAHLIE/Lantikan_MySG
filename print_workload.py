@@ -7,48 +7,87 @@ Modul khas untuk menjana Laporan Beban Kerja terus tanpa pengelompokan kumpulan
 """
 
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from letterhead_template import get_official_letterhead, get_a4_print_css
 
-def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WARGA SEKOLAH", school_info=None, *args, **kwargs):
+TZ_MALAYSIA = timezone(timedelta(hours=8))
+
+
+def clean_str(val, default="-"):
+    """Membersihkan nilai kosong/NaN tanpa merosakkan perkataan seperti 'Kanan' atau 'Makanan'."""
+    if val is None or pd.isna(val):
+        return default
+    s = str(val).strip()
+    if s.lower() in ["", "nan", "none", "null", "(nan)", "-", "none | none"]:
+        return default
+    if s.endswith("(nan)"):
+        s = s[:-5].strip()
+    return s if s else default
+
+
+def safe_numeric_series(df, col_name):
+    """Memastikan lajur numerik ditukar kepada float secara selamat tanpa ralat AttributeError/NaN."""
+    if col_name in df.columns:
+        return pd.to_numeric(df[col_name], errors='coerce').fillna(0.0)
+    return pd.Series(0.0, index=df.index, dtype=float)
+
+
+def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WARGA SEKOLAH", school_info=None, session_state=None, *args, **kwargs):
     """Menjana Laporan Beban Kerja Jadual Terus (A4 Landscape) Tanpa Pengelompokan Kumpulan."""
+    if isinstance(title, dict):
+        school_info = title
+        title = "LAPORAN BEBAN KERJA WARGA SEKOLAH"
+    elif isinstance(school_info, str):
+        title = school_info
+        school_info = session_state if isinstance(session_state, dict) else {}
+
     if not isinstance(school_info, dict):
         school_info = {}
 
     header_html = get_official_letterhead(school_info)
     css_theme = get_a4_print_css(orientation='landscape')
 
-    nama_sekolah = str(school_info.get('nama_sekolah', 'SEKOLAH KEBANGSAAN BANDAR SANDAKAN')).upper()
-    kod_sekolah = str(school_info.get('kod_sekolah', 'XBA2004')).upper()
-    tahun_sesi = str(school_info.get('tahun_sesi', '2026/2027'))
-    tarikh_cetak = datetime.now().strftime("%d/%m/%Y %I:%M %p")
+    nama_sekolah = clean_str(school_info.get('nama_sekolah'), 'SEKOLAH KEBANGSAAN BANDAR SANDAKAN').upper()
+    kod_sekolah = clean_str(school_info.get('kod_sekolah'), 'XBA2004').upper()
+    tahun_sesi = clean_str(school_info.get('tahun_sesi'), '2026/2027')
+    tarikh_cetak = datetime.now(TZ_MALAYSIA).strftime("%d/%m/%Y %I:%M %p")
 
     jumlah_rekod = 0
     table_rows_html = ""
 
     if isinstance(df_staff, pd.DataFrame) and not df_staff.empty:
         jumlah_rekod = len(df_staff)
-        
         df_calc = df_staff.copy()
-        df_calc['Jam_PdP'] = df_calc.get('JUMLAH_JAM_PDP', 0.0).astype(float)
-        df_calc['Jam_Port_H'] = df_calc.get('JUMLAH_JAM_PORTFOLIO_H', 0.0).astype(float)
-        df_calc['Jam_Port_P'] = df_calc.get('JUMLAH_JAM_PORTFOLIO_P', 0.0).astype(float)
-        df_calc['Jam_JK'] = df_calc.get('JUMLAH_JAM_JAWATANKUASA', 0.0).astype(float)
-        df_calc['Jam_Total'] = df_calc.get('JUMLAH_BEBAN_KESELURAHAN', df_calc['Jam_PdP'] + df_calc['Jam_Port_H'] + df_calc['Jam_Port_P'] + df_calc['Jam_JK']).astype(float)
+
+        df_calc['Jam_PdP'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PDP')
+        df_calc['Jam_Port_H'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_H')
+        df_calc['Jam_Port_P'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_P')
+        df_calc['Jam_JK'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_JAWATANKUASA')
+
+        if 'JUMLAH_BEBAN_KESELURAHAN' in df_calc.columns:
+            df_calc['Jam_Total'] = safe_numeric_series(df_calc, 'JUMLAH_BEBAN_KESELURAHAN')
+        else:
+            df_calc['Jam_Total'] = df_calc['Jam_PdP'] + df_calc['Jam_Port_H'] + df_calc['Jam_Port_P'] + df_calc['Jam_JK']
 
         for idx, (_, row) in enumerate(df_calc.iterrows(), start=1):
-            nama = str(row.get('Nama', '-')).strip().upper()
-            jawatan = str(row.get('Jawatan', '-')).replace('(nan)', '').replace('nan', '').strip()
-            gred = str(row.get('Gred', '-')).replace('(nan)', '').replace('nan', '').strip()
-            jawatan_gred = f"{jawatan} ({gred})" if (gred and gred != '-') else jawatan
+            nama = clean_str(row.get('Nama'), '-').upper()
+            jawatan_raw = clean_str(row.get('Kod_H_1'), default="")
+            if not jawatan_raw:
+                jawatan_raw = clean_str(row.get('Jawatan'), '-')
+            gred = clean_str(row.get('Gred'), '-')
 
-            jam_pdp = round(row['Jam_PdP'], 1)
-            jam_port_h = round(row['Jam_Port_H'], 1)
-            jam_port_p = round(row['Jam_Port_P'], 1)
-            jam_jk = round(row['Jam_JK'], 1)
-            total = round(row['Jam_Total'], 1)
+            if gred != '-' and f"({gred})" not in jawatan_raw:
+                jawatan_gred = f"{jawatan_raw} ({gred})"
+            else:
+                jawatan_gred = jawatan_raw
 
-            # AMBANG STATUS BAHARU SELARAS JPA 45 JAM
+            jam_pdp = round(float(row['Jam_PdP']), 1)
+            jam_port_h = round(float(row['Jam_Port_H']), 1)
+            jam_port_p = round(float(row['Jam_Port_P']), 1)
+            jam_jk = round(float(row['Jam_JK']), 1)
+            total = round(float(row['Jam_Total']), 1)
+
+            # AMBANG STATUS SELARAS JPA & MYSG (37.0 - 45.0 JAM)
             if total > 45.0:
                 status_agihan = "<span style='color: #8b0000; font-weight: bold;'>🔴 TINGGI</span>"
             elif total >= 37.0:
@@ -62,7 +101,7 @@ def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WA
                 <td style="font-size: 8.5pt; white-space: nowrap; font-weight: bold;">{nama}</td>
                 <td style="font-size: 8.5pt; white-space: nowrap;">{jawatan_gred}</td>
                 <td style="text-align: center; font-size: 8.5pt;">{jam_pdp}</td>
-                <td style="text-align: center; font-size: 8.5pt;">{jam_port_h}</td>
+                <td style="text-align: center; font-size: 8.5pt; font-weight: bold; color: #0f4c81;">{jam_port_h}</td>
                 <td style="text-align: center; font-size: 8.5pt;">{jam_port_p}</td>
                 <td style="text-align: center; font-size: 8.5pt;">{jam_jk}</td>
                 <td style="text-align: center; font-weight: bold; font-size: 8.5pt; background-color: #f9f9f9;">{total}</td>
@@ -157,7 +196,7 @@ def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WA
                     <th style="width: 25%; text-align: left;">NAMA PEGAWAI</th>
                     <th style="width: 22%; text-align: left;">JAWATAN & GRED</th>
                     <th style="width: 8%;">PDP (JAM)</th>
-                    <th style="width: 9%;">PORTFOLIO H (JAM)</th>
+                    <th style="width: 9%;">PORTFOLIO H / PERSEDIAAN (JAM)</th>
                     <th style="width: 9%;">PORTFOLIO P (JAM)</th>
                     <th style="width: 10%;">JAWATANKUASA J (JAM)</th>
                     <th style="width: 8%;">JUMLAH BEBAN</th>
@@ -169,7 +208,6 @@ def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WA
             </tbody>
         </table>
 
-        <!-- KOTAK MYSG KPM GUIDELINE -->
         <div style="border: 1px dashed #0f4c81; background-color: #fcfdfe; border-radius: 4px; padding: 6px 10px; font-size: 7.5pt; line-height: 1.35; margin-top: 8px; color: #222; page-break-inside: avoid;">
             <div style="font-weight: bold; color: #c0392b; margin-bottom: 4px; text-transform: uppercase;">
                 📌 KETETAPAN & GARIS PANDUAN PENGIRAAN BEBAN KERJA (MYSG KPM)
@@ -184,14 +222,15 @@ def generate_simple_workload_report_html(df_staff, title="LAPORAN BEBAN KERJA WA
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px;">
                 <div>• <b>1. Pentadbir:</b> PdP minimum (3.0–6.0 Jam/Minggu). Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J).</div>
-                <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu). Lebih 45 Jam dikira beban <b>TINGGI</b>.</div>
-                <div>• <b>3. Guru Khusus (GPM/Data):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
+                <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu, termasuk 10.0 Jam Persediaan). Lebih 45 Jam dikira <b>TINGGI</b>.</div>
+                <div>• <b>3. Guru Khusus (GPM/Data/GBK):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
                 <div>• <b>4. AKP:</b> Masa kerja pejabat operasi (40.0 Jam/Minggu). Beban sampingan (Kod P/J) terhad.</div>
             </div>
         </div>
 
         <div class="print-footer-container">
             <div><i>Dokumen Rasmi Dijana Menerusi Sistem Pengurusan Beban Kerja MySG KPM ({kod_sekolah}) | Tarikh Cetakan: <b>{tarikh_cetak}</b></i></div>
+            <div style="white-space: nowrap; font-weight: bold;">[ Halaman 1 daripada 1 ]</div>
         </div>
 
         <script>
