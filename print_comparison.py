@@ -8,6 +8,65 @@ import pandas as pd
 from datetime import datetime, timedelta, timezone
 from letterhead_template import get_official_letterhead, get_a4_print_css
 
+
+def clean_str(val, default="-"):
+    """Membersihkan nilai NaN/None tanpa merosakkan suku kata 'nan' dalam perkataan seperti 'Kanan'."""
+    if val is None or pd.isna(val):
+        return default
+    s = str(val).strip()
+    if s.lower() in ["", "nan", "none", "null", "(nan)", "-", "none | none"]:
+        return default
+    if s.endswith("(nan)"):
+        s = s[:-5].strip()
+    return s if s else default
+
+
+def safe_numeric_series(df, col_name):
+    """Memastikan lajur numerik selamat daripada ralat AttributeError atau nilai NaN."""
+    if col_name in df.columns:
+        return pd.to_numeric(df[col_name], errors='coerce').fillna(0.0)
+    return pd.Series(0.0, index=df.index, dtype=float)
+
+
+def classify_staff_group(row):
+    """Mengelaskan kakitangan kepada 4 kumpulan utama MySG secara tepat."""
+    kod_h = clean_str(row.get('Kod_H_1', ''), default="").split('|')[0].strip().upper()
+    jawatan = clean_str(row.get('Jawatan', ''), default="").upper()
+    detail_h = clean_str(row.get('Detail_H_1', ''), default="").upper()
+    kumpulan = clean_str(row.get('Kumpulan', ''), default="").upper()
+    gabungan_jawatan = f"{kod_h} {jawatan} {detail_h}"
+
+    # 1. Pengurusan & Pentadbir (PGB, GPK, GKMP, Ketua Bidang)
+    kod_pentadbir = {
+        "HR01", "HR02", "HR03", "HR04", "HR05", "HR06", "HR07",
+        "HM01", "HM02", "HM03", "HM04", "HM05", "HM06", "HM07",
+        "HM08", "HM09", "HM10", "HM11", "HM12", "HM13", "HM14"
+    }
+    kata_pentadbir = ["GURU BESAR", "PENGETUA", "PENOLONG KANAN", "GPK", "GKMP", "GURU KANAN MATA PELAJARAN", "KETUA BIDANG"]
+    if kod_h in kod_pentadbir or any(k in gabungan_jawatan for k in kata_pentadbir):
+        return "1. Pengurusan & Pentadbir"
+
+    # 4. Anggota Kumpulan Pelaksana (AKP)
+    if "PELAKSANA" in kumpulan or kumpulan == "AKP":
+        return "4. Anggota Pelaksana (AKP)"
+    if kod_h.startswith("HR") and kod_h[2:].isdigit() and int(kod_h[2:]) >= 24:
+        return "4. Anggota Pelaksana (AKP)"
+    if kod_h.startswith("HM") and kod_h[2:].isdigit() and int(kod_h[2:]) >= 53:
+        return "4. Anggota Pelaksana (AKP)"
+    kata_akp = ["PEMBANTU", "JURUTEKNIK", "PENYELIA ASRAMA", "PEMANDU", "OPERATOR", "JURURAWAT"]
+    if any(k in gabungan_jawatan for k in kata_akp):
+        return "4. Anggota Pelaksana (AKP)"
+
+    # 3. Guru Lantikan Khusus (GPM, Guru Data, Penyelaras Bestari, Pemulihan, GBK)
+    kod_khusus = {"HR08", "HR09", "HR10", "HR18", "HR22", "HR23", "HM15", "HM16", "HM17", "HM52"}
+    kata_khusus = ["PERPUSTAKAAN", "MEDIA", "GPM", "GURU DATA", "PENYELARAS BESTARI", "PEMULIHAN", "BIMBINGAN", "KAUNSELING", "GBK"]
+    if kod_h in kod_khusus or any(k in gabungan_jawatan for k in kata_khusus):
+        return "3. Guru Lantikan Khusus"
+
+    # 2. Guru Akademik / Subjek
+    return "2. Guru Akademik / Subjek"
+
+
 def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESELURUHAN WARGA SEKOLAH", school_info=None, session_state=None, *args, **kwargs):
     """Menjana LAPORAN BEBAN KERJA KESELURUHAN (Ambang 45 Jam JPA)."""
     if isinstance(title, dict):
@@ -23,14 +82,14 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
     header_html = get_official_letterhead(school_info)
     css_theme = get_a4_print_css(orientation='landscape')
 
-    nama_sekolah = str(school_info.get('nama_sekolah', 'SEKOLAH KEBANGSAAN BANDAR SANDAKAN')).upper()
-    kod_sekolah = str(school_info.get('kod_sekolah', 'XBA2004')).upper()
-    tahun_sesi = str(school_info.get('tahun_sesi', '2026/2027'))
-    
+    nama_sekolah = clean_str(school_info.get('nama_sekolah'), 'SEKOLAH KEBANGSAAN BANDAR SANDAKAN').upper()
+    kod_sekolah = clean_str(school_info.get('kod_sekolah'), 'XBA2004').upper()
+    tahun_sesi = clean_str(school_info.get('tahun_sesi'), '2026/2027')
+
     # Tetapan Zon Masa Malaysia (UTC+8)
     tz_malaysia = timezone(timedelta(hours=8))
     tarikh_hari = datetime.now(tz_malaysia).strftime("%d/%m/%Y %I:%M %p")
-    
+
     jumlah_rekod = 0
     kpi_rows_html = ""
     grouped_rows_html = ""
@@ -38,27 +97,15 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
     if isinstance(df_staff, pd.DataFrame) and not df_staff.empty:
         jumlah_rekod = len(df_staff)
         df_calc = df_staff.copy()
-        
-        # MENGAMBIL NILAI TERUS DARI ENJIN MYSG_CORE YANG TELAH DIKEMASKINI
-        df_calc['Jam_PdP'] = df_calc.get('JUMLAH_JAM_PDP', 0.0).astype(float)
-        df_calc['Jam_Port_H'] = df_calc.get('JUMLAH_JAM_PORTFOLIO_H', 0.0).astype(float)
-        df_calc['Jam_Port_P'] = df_calc.get('JUMLAH_JAM_PORTFOLIO_P', 0.0).astype(float)
-        df_calc['Jam_JK'] = df_calc.get('JUMLAH_JAM_JAWATANKUASA', 0.0).astype(float)
+
+        # MENGAMBIL NILAI TERUS DARI ENJIN MYSG_CORE SECARA SELAMAT
+        df_calc['Jam_PdP'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PDP')
+        df_calc['Jam_Port_H'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_H')
+        df_calc['Jam_Port_P'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_P')
+        df_calc['Jam_JK'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_JAWATANKUASA')
         df_calc['Jam_Total'] = df_calc['Jam_PdP'] + df_calc['Jam_Port_H'] + df_calc['Jam_Port_P'] + df_calc['Jam_JK']
 
-        def classify_group(row):
-            jawatan = str(row.get('Jawatan', '')).upper()
-            kumpulan = str(row.get('Kumpulan', '')).upper()
-            if 'GURU BESAR' in jawatan or 'GPK' in jawatan or 'PENGETUA' in jawatan:
-                return '1. Pengurusan & Pentadbir'
-            elif 'PERPUSTAKAAN' in jawatan or 'DATA' in jawatan or 'PEMULIHAN' in jawatan:
-                return '3. Guru Lantikan Khusus'
-            elif 'AKP' in kumpulan or 'PELAKSANA' in kumpulan or 'PEMBANTU' in jawatan:
-                return '4. Anggota Pelaksana (AKP)'
-            else:
-                return '2. Guru Akademik / Subjek'
-
-        df_calc['Kategori_Kumpulan'] = df_calc.apply(classify_group, axis=1)
+        df_calc['Kategori_Kumpulan'] = df_calc.apply(classify_staff_group, axis=1)
         groups = sorted(df_calc['Kategori_Kumpulan'].unique())
         global_counter = 1
 
@@ -70,8 +117,8 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             jk_avg = round(sub_df['Jam_JK'].mean(), 1)
             tot_avg = round(sub_df['Jam_Total'].mean(), 1)
 
-            # JULAT IDEAL BAHARU SELARAS JPA (37.0 - 45.0 Jam)
-            ideal_pct = round((len(sub_df[(sub_df['Jam_Total'] >= 37.0) & (sub_df['Jam_Total'] <= 45.0)]) / count) * 100, 1)
+            # JULAT IDEAL SELARAS JPA & MYSG (37.0 - 45.0 Jam)
+            ideal_pct = round((len(sub_df[(sub_df['Jam_Total'] >= 37.0) & (sub_df['Jam_Total'] <= 45.0)]) / count) * 100, 1) if count > 0 else 0.0
             status_grp = "🟢 SEIMBANG (MYSG)" if ideal_pct >= 50 else "🟡 PERLU SELARAS"
 
             kpi_rows_html += f"""
@@ -96,18 +143,24 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             """
 
             for _, row in sub_df.iterrows():
-                nama = str(row.get('Nama', '-')).strip().upper()
-                jawatan = str(row.get('Jawatan', '-')).replace('(nan)', '').replace('nan', '').strip()
-                gred = str(row.get('Gred', '-')).replace('(nan)', '').replace('nan', '').strip()
-                jawatan_gred = f"{jawatan} ({gred})" if (gred and gred != '-') else jawatan
+                nama = clean_str(row.get('Nama'), '-').upper()
+                jawatan_raw = clean_str(row.get('Kod_H_1'), default="")
+                if not jawatan_raw:
+                    jawatan_raw = clean_str(row.get('Jawatan'), '-')
+                gred = clean_str(row.get('Gred'), '-')
 
-                jam_pdp = round(row['Jam_PdP'], 1)
-                jam_port_h = round(row['Jam_Port_H'], 1)
-                jam_port_p = round(row['Jam_Port_P'], 1)
-                jam_jk = round(row['Jam_JK'], 1)
-                total = round(row['Jam_Total'], 1)
+                if gred != '-' and f"({gred})" not in jawatan_raw:
+                    jawatan_gred = f"{jawatan_raw} ({gred})"
+                else:
+                    jawatan_gred = jawatan_raw
 
-                # AMBANG STATUS BAHARU SELARAS JPA 45 JAM
+                jam_pdp = round(float(row['Jam_PdP']), 1)
+                jam_port_h = round(float(row['Jam_Port_H']), 1)
+                jam_port_p = round(float(row['Jam_Port_P']), 1)
+                jam_jk = round(float(row['Jam_JK']), 1)
+                total = round(float(row['Jam_Total']), 1)
+
+                # AMBANG STATUS SELARAS JPA 45 JAM
                 if total > 45.0:
                     status_agihan = "<span style='color: #8b0000; font-weight: bold;'>🔴 TINGGI</span>"
                 elif total >= 37.0:
@@ -228,7 +281,6 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             <span style="font-size: 9.5pt; font-weight: normal; text-transform: none;">(Jumlah Rekod: <b>{jumlah_rekod}</b>)</span>
         </div>
 
-        <!-- JADUAL 1: RINGKASAN KPI KUMPULAN -->
         <div style="font-size: 8.5pt; font-weight: bold; margin-bottom: 4px;">A. ANALISIS KPI BEBAN KERJA MENGIKUT KUMPULAN KAKITANGAN:</div>
         <table class="kpi-table">
             <thead>
@@ -248,7 +300,6 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             </tbody>
         </table>
 
-        <!-- JADUAL 2: SENARAI KAKITANGAN TERKELAS MENGIKUT KUMPULAN -->
         <div style="font-size: 8.5pt; font-weight: bold; margin-bottom: 4px; margin-top: 10px;">B. SENARAI PERINCIAN BEBAN KERJA INDIVIDU WARGA SEKOLAH:</div>
         <table class="landscape-table">
             <thead>
@@ -269,7 +320,6 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             </tbody>
         </table>
 
-        <!-- KOTAK GABUNGAN LENGKAP KETETAPAN MYSG KPM -->
         <div style="border: 1px dashed #0f4c81; background-color: #fcfdfe; border-radius: 4px; padding: 6px 10px; font-size: 7.5pt; line-height: 1.35; margin-top: 8px; color: #222; page-break-inside: avoid;">
             <div style="font-weight: bold; color: #c0392b; margin-bottom: 4px; text-transform: uppercase;">
                 📌 KETETAPAN & GARIS PANDUAN PENGIRAAN BEBAN KERJA (MYSG KPM)
@@ -284,8 +334,8 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px;">
                 <div>• <b>1. Pentadbir:</b> PdP minimum (3.0–6.0 Jam/Minggu). Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J).</div>
-                <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu). Lebih 45 Jam dikira beban <b>TINGGI</b>.</div>
-                <div>• <b>3. Guru Khusus (GPM/Data):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
+                <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu, termasuk 10.0 Jam Persediaan). Lebih 45 Jam dikira <b>TINGGI</b>.</div>
+                <div>• <b>3. Guru Khusus (GPM/Data/GBK):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
                 <div>• <b>4. AKP:</b> Masa kerja pejabat operasi (40.0 Jam/Minggu). Beban sampingan (Kod P/J) terhad.</div>
             </div>
         </div>
