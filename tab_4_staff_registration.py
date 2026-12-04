@@ -60,9 +60,9 @@ def split_jawatan_h_by_kumpulan(mapping_h, is_sm):
 
 
 def render_tab_4(school_info):
-    """Menjana kandungan Tab 4: Pendaftaran Kakitangan Masuk / Keluar."""
+    """Menjana kandungan Tab 4: Pendaftaran Kakitangan Masuk / Keluar (Tanpa Sekatan PIN)."""
     st.subheader("🔄 Pendaftaran Kakitangan Masuk / Keluar / Pertukaran")
-    st.caption("Urus pergerakan kakitangan sekolah secara langsung lengkap dengan penyelarasan jawatankuasa ex-officio automatik. PIN Pengesahan diperlukan.")
+    st.caption("Urus pergerakan kakitangan sekolah secara langsung lengkap dengan penyelarasan jawatankuasa ex-officio automatik.")
 
     df_staff = st.session_state.get('staff_df', pd.DataFrame())
     jenis_sek = school_info.get('jenis_sekolah', 'Sekolah Rendah')
@@ -164,20 +164,16 @@ def render_tab_4(school_info):
                         j_inputs[f'Detail_J_{i}'] = st.text_input(f"Butiran Detail J_{i}:", key=f"dyn_det_j_{i}")
 
             st.markdown("<br>", unsafe_allow_html=True)
-            pin_pengesahan_1 = st.text_input("🔑 Masukkan PIN Pengesahan Pentadbir untuk menyimpan:", type="password", key="pin_tambah_staf")
             btn_add = st.form_submit_button("➕ Simpan & Daftarkan Kakitangan Baharu", type="primary", use_container_width=True)
 
             if btn_add:
-                expected_pin = str(school_info.get('admin_pin', '1234') or '1234').strip()
                 clean_nama = nama_baharu.upper().strip()
 
                 existing_names = []
                 if df_staff is not None and not df_staff.empty and 'Nama' in df_staff.columns:
                     existing_names = [str(x).upper().strip() for x in df_staff['Nama'].dropna().tolist()]
 
-                if str(pin_pengesahan_1).strip() != expected_pin:
-                    st.error("🔒 PIN Pengesahan salah! Akses ditolak. Hanya pentadbir yang sah dibenarkan mengubah data.")
-                elif not clean_nama:
+                if not clean_nama:
                     st.error("⚠️ Sila masukkan Nama Penuh Kakitangan.")
                 elif clean_nama in existing_names:
                     st.error(f"⚠️ Rekod bagi **{clean_nama}** sudah wujud dalam pangkalan data. Sila guna Tab 5 untuk mengemas kini tugas beliau.")
@@ -300,33 +296,29 @@ def render_tab_4(school_info):
                 st.caption(f"📌 **Profil Dipilih:** {row_to_remove.get('Nama')} | {row_to_remove.get('Kod_H_1') or row_to_remove.get('Jawatan')} ({row_to_remove.get('Kumpulan')})")
 
                 with col_del_btn:
-                    pin_pengesahan_2 = st.text_input("🔑 PIN Pentadbir:", type="password", key="pin_buang_staf")
+                    st.markdown("<div style='padding-top: 26px;'></div>", unsafe_allow_html=True)
                     if st.button("🔴 Pengesahan Keluarkan Kakitangan", type="primary", use_container_width=True, key="btn_confirm_remove_staf"):
-                        expected_pin = str(school_info.get('admin_pin', '1234') or '1234').strip()
-                        if str(pin_pengesahan_2).strip() != expected_pin:
-                            st.error("🔒 PIN Pengesahan salah! Akses ditolak.")
+                        df_filtered_raw = df_staff[
+                            df_staff['Nama'].astype(str).str.strip() != str(staf_to_remove).strip()
+                        ].reset_index(drop=True)
+
+                        if not df_filtered_raw.empty:
+                            st.session_state['staff_df'] = calculate_workload_df(df_filtered_raw, jenis_sek)
                         else:
-                            df_filtered_raw = df_staff[
-                                df_staff['Nama'].astype(str).str.strip() != str(staf_to_remove).strip()
-                            ].reset_index(drop=True)
+                            st.session_state['staff_df'] = pd.DataFrame()
 
-                            if not df_filtered_raw.empty:
-                                st.session_state['staff_df'] = calculate_workload_df(df_filtered_raw, jenis_sek)
-                            else:
-                                st.session_state['staff_df'] = pd.DataFrame()
+                        st.session_state['data_version'] = int(time.time())
+                        if 'audit_log' not in st.session_state:
+                            st.session_state['audit_log'] = []
+                        st.session_state['audit_log'].append({
+                            "timestamp": datetime.now(TZ_MALAYSIA).strftime("%Y-%m-%d %H:%M:%S"),
+                            "action": "PENGELUARAN REKOD",
+                            "staff_name": staf_to_remove
+                        })
 
-                            st.session_state['data_version'] = int(time.time())
-                            if 'audit_log' not in st.session_state:
-                                st.session_state['audit_log'] = []
-                            st.session_state['audit_log'].append({
-                                "timestamp": datetime.now(TZ_MALAYSIA).strftime("%Y-%m-%d %H:%M:%S"),
-                                "action": "PENGELUARAN REKOD",
-                                "staff_name": staf_to_remove
-                            })
-
-                            st.toast(f"🗑️ Rekod {staf_to_remove} berjaya dikeluarkan!", icon="🗑️")
-                            st.success(f"✅ Rekod kakitangan **{staf_to_remove}** telah berjaya dikeluarkan.")
-                            time.sleep(1)
-                            st.rerun()
+                        st.toast(f"🗑️ Rekod {staf_to_remove} berjaya dikeluarkan!", icon="🗑️")
+                        st.success(f"✅ Rekod kakitangan **{staf_to_remove}** telah berjaya dikeluarkan.")
+                        time.sleep(1)
+                        st.rerun()
         else:
             st.info("ℹ️ Tiada rekod kakitangan ditemui untuk dikeluarkan.")
