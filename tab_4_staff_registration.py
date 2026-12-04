@@ -17,14 +17,8 @@ from mysg_core import (
     MYSG_JAWATANKUASA_J
 )
 
-try:
-    from mysg_core import inject_auto_jawatankuasa
-except ImportError:
-    inject_auto_jawatankuasa = None
-
 TZ_MALAYSIA = timezone(timedelta(hours=8))
 
-# SENARAI SUBJEK RASMI KPM MENGIKUT PERINGKAT
 SUBJEK_KPM_SR = [
     "", "Bahasa Melayu", "Bahasa Inggeris", "Matematik", "Sains",
     "Pendidikan Islam", "Pend. Agama Islam", "Pendidikan Moral",
@@ -66,9 +60,9 @@ def split_jawatan_h_by_kumpulan(mapping_h, is_sm):
 
 
 def render_tab_4(school_info):
-    """Menjana kandungan Tab 4: Pendaftaran Kakitangan Masuk / Keluar mengikut Dropdown Subjek KPM & Notifikasi Serta-Merta."""
+    """Menjana kandungan Tab 4: Pendaftaran Kakitangan Masuk / Keluar."""
     st.subheader("🔄 Pendaftaran Kakitangan Masuk / Keluar / Pertukaran")
-    st.caption("Urus pergerakan kakitangan sekolah secara langsung mengikut format skema dataset terlaras. PIN Pengesahan diperlukan.")
+    st.caption("Urus pergerakan kakitangan sekolah secara langsung lengkap dengan penyelarasan jawatankuasa ex-officio automatik. PIN Pengesahan diperlukan.")
 
     df_staff = st.session_state.get('staff_df', pd.DataFrame())
     jenis_sek = school_info.get('jenis_sekolah', 'Sekolah Rendah')
@@ -78,7 +72,6 @@ def render_tab_4(school_info):
     mapping_h = MYSG_PORTFOLIO_H_SM if is_sm else MYSG_PORTFOLIO_H_SR
     guru_h_opts, akp_h_opts = split_jawatan_h_by_kumpulan(mapping_h, is_sm)
 
-    # PEMBINAAN KOD P DAN J DINAMIK (MENGIKUT JENIS SEKOLAH)
     prefix_p = "PM" if is_sm else "PR"
     prefix_j = "JM" if is_sm else "JR"
 
@@ -97,14 +90,11 @@ def render_tab_4(school_info):
         "➖ Pendaftaran Kakitangan Keluar / Bersara"
     ])
 
-    # -------------------------------------------------------------------
     # SUB-TAB 1: DAFTAR KAKITANGAN BAHARU
-    # -------------------------------------------------------------------
     with sub1:
         st.markdown("##### 📝 Borang Pendaftaran Kakitangan Baharu")
-        st.info("Pilih kategori perkhidmatan terlebih dahulu, kemudian lengkapkan maklumat profil dan agihan tugas di bawah.")
+        st.info("Pilih kategori perkhidmatan terlebih dahulu. Jawatankuasa ex-officio berkaitan Jawatan Hakiki (Kod H) dan Portfolio (Kod P) akan dimasukkan secara automatik.")
 
-        # DILETAKKAN DI LUAR ST.FORM SUPAYA PENUKARAN KATEGORI MENGEMASKINI BORANG SERTA-MERTA
         kumpulan_baharu = st.radio(
             "Pilih Kategori Perkhidmatan Kakitangan Baharu:",
             options=["Guru", "Anggota Kumpulan Pelaksana"],
@@ -123,8 +113,6 @@ def render_tab_4(school_info):
                     break
 
         with st.form(key=f"form_add_staff_dynamic_{kumpulan_baharu}", clear_on_submit=True):
-
-            # SEKSYEN 1: PROFIL PEGAWAI & JAWATAN HAKIKI
             st.markdown("#### 1. Maklumat Peribadi & Portfolio Hakiki (Kod H)")
             col_p1, col_p2, col_p3 = st.columns(3)
             with col_p1:
@@ -132,13 +120,12 @@ def render_tab_4(school_info):
                 no_kp_baharu = st.text_input("No. Kad Pengenalan (Pilihan):", placeholder="cth: 850101-12-5555")
             with col_p2:
                 gred_baharu = st.text_input("Gred Perkhidmatan (SSPA / SSM):", value=default_gred)
-                detail_h_baharu = st.text_input("Catatan / Perincian Jawatan Hakiki (Pilihan):", placeholder="cth: Guru Matematik / Pembantu Tadbir Kewangan")
+                detail_h_baharu = st.text_input("Catatan / Perincian Jawatan Hakiki (Pilihan):", placeholder="cth: Guru Matematik / PT Kewangan")
             with col_p3:
                 jawatan_selected = st.selectbox("Jawatan Hakiki (Kod H):", options=options_jawatan, index=default_jaw_idx)
 
             st.markdown("---")
 
-            # SEKSYEN 2: JADUAL PDP (HANYA UNTUK GURU)
             pdp_inputs = {}
             max_pdp = st.session_state['pdp_batch_count']
             if kumpulan_baharu == "Guru":
@@ -154,11 +141,10 @@ def render_tab_4(school_info):
                         with c3:
                             pdp_inputs[f'Waktu_{i}'] = st.number_input(f"Waktu {i}:", min_value=0, step=1, value=0, key=f"dyn_waktu_{i}")
 
-            # SEKSYEN 3: PORTFOLIO TANPA JAWATAN
             p_inputs = {}
             max_p = st.session_state['p_batch_count']
             with st.expander(f"💼 3. Perincian Portfolio Tanpa Jawatan (Kod P) — (Paparan 1 hingga {max_p})", expanded=False):
-                st.caption("Pilih Kod P dan masukkan butiran terperinci (Detail P) sekiranya ada.")
+                st.caption("Pilih Kod P dan masukkan butiran terperinci (bagi P06/P30, nyatakan nama JK/Unit seperti 'Setiausaha PIBG' atau 'Penyelaras RMT').")
                 for i in range(1, max_p + 1):
                     cp1, cp2 = st.columns([2, 2])
                     with cp1:
@@ -166,11 +152,10 @@ def render_tab_4(school_info):
                     with cp2:
                         p_inputs[f'Detail_P_{i}'] = st.text_input(f"Butiran Detail P_{i}:", key=f"dyn_det_p_{i}")
 
-            # SEKSYEN 4: JAWATANKUASA SEKOLAH
             j_inputs = {}
             max_j = st.session_state['j_batch_count']
-            with st.expander(f"🏛️ 4. Perincian Jawatankuasa Sekolah (Kod J) — (Paparan 1 hingga {max_j})", expanded=False):
-                st.caption("Pilih Kod J dan masukkan butiran terperinci (Detail J) sekiranya ada.")
+            with st.expander(f"🏛️ 4. Perincian Jawatankuasa Sekolah Tambahan (Kod J) — (Paparan 1 hingga {max_j})", expanded=False):
+                st.caption("Masukkan jawatankuasa luar bidang sahaja jika ada (JK ex-officio bagi Kod H & Kod P akan ditambah secara automatik).")
                 for i in range(1, max_j + 1):
                     cj1, cj2 = st.columns([2, 2])
                     with cj1:
@@ -179,8 +164,6 @@ def render_tab_4(school_info):
                         j_inputs[f'Detail_J_{i}'] = st.text_input(f"Butiran Detail J_{i}:", key=f"dyn_det_j_{i}")
 
             st.markdown("<br>", unsafe_allow_html=True)
-
-            # KAWALAN AKSES (RBAC) - PIN PENGESAHAN
             pin_pengesahan_1 = st.text_input("🔑 Masukkan PIN Pengesahan Pentadbir untuk menyimpan:", type="password", key="pin_tambah_staf")
             btn_add = st.form_submit_button("➕ Simpan & Daftarkan Kakitangan Baharu", type="primary", use_container_width=True)
 
@@ -195,10 +178,8 @@ def render_tab_4(school_info):
                 if str(pin_pengesahan_1).strip() != expected_pin:
                     st.error("🔒 PIN Pengesahan salah! Akses ditolak. Hanya pentadbir yang sah dibenarkan mengubah data.")
                 elif not clean_nama:
-                    st.toast("⚠️ Sila masukkan Nama Penuh Kakitangan!", icon="⚠️")
                     st.error("⚠️ Sila masukkan Nama Penuh Kakitangan.")
                 elif clean_nama in existing_names:
-                    st.toast("⚠️ Nama kakitangan telah wujud!", icon="⚠️")
                     st.error(f"⚠️ Rekod bagi **{clean_nama}** sudah wujud dalam pangkalan data. Sila guna Tab 5 untuk mengemas kini tugas beliau.")
                 else:
                     clean_dh = detail_h_baharu.strip() if detail_h_baharu.strip() else None
@@ -214,7 +195,6 @@ def render_tab_4(school_info):
                         'Detail_H_1': clean_dh
                     }
 
-                    # Isi Subjek PdP (Pastikan waktu hanya dikira jika subjek dipilih)
                     total_waktu_calc = 0
                     for i in range(1, 16):
                         if kumpulan_baharu == "Guru" and i <= max_pdp:
@@ -232,53 +212,18 @@ def render_tab_4(school_info):
 
                     new_row['JUMLAH_WAKTU_PDP'] = float(total_waktu_calc)
 
-                    # Isi Kod P & Detail P
-                    p_codes_collected = []
                     for i in range(1, 16):
                         kp_val = p_inputs.get(f'Kod_P_{i}', '').strip() if i <= max_p else ''
                         dp_val = p_inputs.get(f'Detail_P_{i}', '').strip() if i <= max_p else ''
                         new_row[f'Kod_P_{i}'] = kp_val if kp_val else None
                         new_row[f'Detail_P_{i}'] = dp_val if (kp_val and dp_val) else None
-                        if kp_val:
-                            clean_kp = kp_val.split('|')[0].strip().upper().replace('PR', 'P').replace('PM', 'P')
-                            p_codes_collected.append(clean_kp)
 
-                    # Isi Kod J & Detail J (Dengan Sokongan Auto-Binding Jawatankuasa)
-                    j_codes_collected = []
-                    j_details_collected = []
                     for i in range(1, 16):
                         kj_val = j_inputs.get(f'Kod_J_{i}', '').strip() if i <= max_j else ''
                         dj_val = j_inputs.get(f'Detail_J_{i}', '').strip() if i <= max_j else ''
-                        if kj_val:
-                            clean_kj = kj_val.split('|')[0].strip().upper().replace('JR', 'J').replace('JM', 'J')
-                            j_codes_collected.append(clean_kj)
-                            j_details_collected.append({'kod': clean_kj, 'raw_kj': kj_val, 'raw_dj': dj_val})
+                        new_row[f'Kod_J_{i}'] = kj_val if kj_val else None
+                        new_row[f'Detail_J_{i}'] = dj_val if (kj_val and dj_val) else None
 
-                    if callable(inject_auto_jawatankuasa):
-                        final_j_codes = inject_auto_jawatankuasa(p_codes_collected, j_codes_collected)
-                        for i in range(1, 16):
-                            if i <= len(final_j_codes):
-                                curr_j = final_j_codes[i - 1]
-                                existing_detail = next((item for item in j_details_collected if item['kod'] == curr_j), None)
-                                if existing_detail:
-                                    new_row[f'Kod_J_{i}'] = existing_detail['raw_kj']
-                                    new_row[f'Detail_J_{i}'] = existing_detail['raw_dj'] if existing_detail['raw_dj'] else None
-                                else:
-                                    formatted_code = curr_j.replace('J', prefix_j)
-                                    j_name = MYSG_JAWATANKUASA_J.get(curr_j, ("", 1.0))[0]
-                                    new_row[f'Kod_J_{i}'] = f"{formatted_code} | {j_name}"
-                                    new_row[f'Detail_J_{i}'] = "Diserap Secara Automatik"
-                            else:
-                                new_row[f'Kod_J_{i}'] = None
-                                new_row[f'Detail_J_{i}'] = None
-                    else:
-                        for i in range(1, 16):
-                            kj_val = j_inputs.get(f'Kod_J_{i}', '').strip() if i <= max_j else ''
-                            dj_val = j_inputs.get(f'Detail_J_{i}', '').strip() if i <= max_j else ''
-                            new_row[f'Kod_J_{i}'] = kj_val if kj_val else None
-                            new_row[f'Detail_J_{i}'] = dj_val if (kj_val and dj_val) else None
-
-                    # GABUNGKAN DATA KAKITANGAN INDUK
                     df_new_entry = pd.DataFrame([new_row])
                     if df_staff is not None and not df_staff.empty:
                         df_combined_raw = pd.concat([df_staff, df_new_entry], ignore_index=True)
@@ -299,14 +244,12 @@ def render_tab_4(school_info):
                         })
 
                         st.toast(f"🎉 Kakitangan {clean_nama} berjaya didaftarkan!", icon="✅")
-                        st.success(f"✅ Kakitangan **{clean_nama}** berjaya didaftarkan ke dalam sistem!")
+                        st.success(f"✅ Kakitangan **{clean_nama}** berjaya didaftarkan berserta penyelarasan jawatankuasa automatik!")
                         time.sleep(1)
                         st.rerun()
                     except Exception as e:
-                        st.toast("❌ Ralat semasa menyimpan data!", icon="🚨")
                         st.error(f"❌ Ralat memproses data kakitangan: {str(e)}")
 
-        # BUTANG KAWALAN TAMBAH RUANG (DI LUAR FORM)
         st.markdown("##### ➕ Tambah Ruang Input Tambahan (Jika Perlu)")
         col_b1, col_b2, col_b3 = st.columns(3)
 
@@ -315,7 +258,6 @@ def render_tab_4(school_info):
                 next_pdp = st.session_state['pdp_batch_count'] + 5
                 if st.button(f"➕ Buka Ruang PdP ({next_pdp-4} - {next_pdp})", use_container_width=True, key="btn_add_pdp"):
                     st.session_state['pdp_batch_count'] = next_pdp
-                    st.toast(f"📖 Ruang PdP ({next_pdp-4} - {next_pdp}) dibuka!", icon="🔓")
                     st.rerun()
 
         with col_b2:
@@ -323,7 +265,6 @@ def render_tab_4(school_info):
                 next_p = st.session_state['p_batch_count'] + 5
                 if st.button(f"➕ Buka Ruang Kod P ({next_p-4} - {next_p})", use_container_width=True, key="btn_add_p"):
                     st.session_state['p_batch_count'] = next_p
-                    st.toast(f"💼 Ruang Kod P ({next_p-4} - {next_p}) dibuka!", icon="🔓")
                     st.rerun()
 
         with col_b3:
@@ -331,12 +272,9 @@ def render_tab_4(school_info):
                 next_j = st.session_state['j_batch_count'] + 5
                 if st.button(f"➕ Buka Ruang Kod J ({next_j-4} - {next_j})", use_container_width=True, key="btn_add_j"):
                     st.session_state['j_batch_count'] = next_j
-                    st.toast(f"🏛️ Ruang Kod J ({next_j-4} - {next_j}) dibuka!", icon="🔓")
                     st.rerun()
 
-    # -------------------------------------------------------------------
     # SUB-TAB 2: DAFTAR KAKITANGAN KELUAR / BERSARA
-    # -------------------------------------------------------------------
     with sub2:
         st.markdown("##### 🗑️ Pengeluaran Rekod Kakitangan (Bertukar / Bersara)")
 
@@ -353,23 +291,16 @@ def render_tab_4(school_info):
                 return
 
             col_del_sel, col_del_btn = st.columns([2.5, 1.5])
-
             with col_del_sel:
-                staf_to_remove = st.selectbox(
-                    "Pilih Kakitangan untuk Dikeluarkan:",
-                    options=senarai_nama_bersih,
-                    key="select_staf_remove"
-                )
+                staf_to_remove = st.selectbox("Pilih Kakitangan untuk Dikeluarkan:", options=senarai_nama_bersih, key="select_staf_remove")
 
             matched_staff = df_staff[df_staff['Nama'].astype(str).str.strip() == str(staf_to_remove).strip()]
-
             if not matched_staff.empty:
                 row_to_remove = matched_staff.iloc[0]
-                st.caption(f"📌 **Profil Dipilih:** {row_to_remove.get('Nama')} | {row_to_remove.get('Jawatan')} ({row_to_remove.get('Kumpulan')})")
+                st.caption(f"📌 **Profil Dipilih:** {row_to_remove.get('Nama')} | {row_to_remove.get('Kod_H_1') or row_to_remove.get('Jawatan')} ({row_to_remove.get('Kumpulan')})")
 
                 with col_del_btn:
                     pin_pengesahan_2 = st.text_input("🔑 PIN Pentadbir:", type="password", key="pin_buang_staf")
-
                     if st.button("🔴 Pengesahan Keluarkan Kakitangan", type="primary", use_container_width=True, key="btn_confirm_remove_staf"):
                         expected_pin = str(school_info.get('admin_pin', '1234') or '1234').strip()
                         if str(pin_pengesahan_2).strip() != expected_pin:
@@ -380,13 +311,11 @@ def render_tab_4(school_info):
                             ].reset_index(drop=True)
 
                             if not df_filtered_raw.empty:
-                                df_recalculated = calculate_workload_df(df_filtered_raw, jenis_sek)
-                                st.session_state['staff_df'] = df_recalculated
+                                st.session_state['staff_df'] = calculate_workload_df(df_filtered_raw, jenis_sek)
                             else:
                                 st.session_state['staff_df'] = pd.DataFrame()
 
                             st.session_state['data_version'] = int(time.time())
-
                             if 'audit_log' not in st.session_state:
                                 st.session_state['audit_log'] = []
                             st.session_state['audit_log'].append({
@@ -399,7 +328,5 @@ def render_tab_4(school_info):
                             st.success(f"✅ Rekod kakitangan **{staf_to_remove}** telah berjaya dikeluarkan.")
                             time.sleep(1)
                             st.rerun()
-            else:
-                st.error("❌ Ralat: Sila pilih kakitangan yang sah dari senarai di atas.")
         else:
             st.info("ℹ️ Tiada rekod kakitangan ditemui untuk dikeluarkan.")
