@@ -69,9 +69,9 @@ def to_clean_float(val, default=0.0):
 
 
 def render_tab_5(school_info):
-    """Menjana kandungan Tab 5: Penyelarasan Agihan Tugas Kakitangan."""
+    """Menjana kandungan Tab 5: Penyelarasan Agihan Tugas Kakitangan (Tanpa Sekatan PIN)."""
     st.subheader("⚙️ Penetapan Semula Agihan Tugas & Transisi Sesi Baharu")
-    st.caption("Kemaskini dan selaraskan agihan Portfolio Hakiki (H), Subjek PdP, Portfolio Tanpa Jawatan (P), dan Jawatankuasa Sekolah (J). PIN Pengesahan diperlukan.")
+    st.caption("Kemaskini dan selaraskan agihan Portfolio Hakiki (H), Subjek PdP, Portfolio Tanpa Jawatan (P), dan Jawatankuasa Sekolah (J) dengan satu klik.")
 
     raw_df = st.session_state.get('staff_df', pd.DataFrame())
     data_ver = st.session_state.get('data_version', 1)
@@ -263,108 +263,102 @@ def render_tab_5(school_info):
                     j_re_inputs[f'Detail_J_{i}'] = st.text_input(f"Butiran Detail J_{i}:", value=raw_dj, key=f"re_det_j_{staf_index}_{i}")
 
         st.markdown("<br>", unsafe_allow_html=True)
-
-        pin_pengesahan_3 = st.text_input("🔑 Masukkan PIN Pengesahan Pentadbir untuk menyimpan perubahan:", type="password", key="pin_kemaskini_staf")
         btn_save_reassign = st.form_submit_button("💾 Simpan & Kemaskini Penyelarasan Tugas Kakitangan", type="primary", use_container_width=True)
 
         if btn_save_reassign:
-            expected_pin = str(school_info.get('admin_pin', '1234') or '1234').strip()
-            if str(pin_pengesahan_3).strip() != expected_pin:
-                st.error("🔒 PIN Pengesahan salah! Akses ditolak. Hanya pentadbir yang sah dibenarkan merombak tugas.")
-            else:
-                df_dict_list = df_staff.to_dict(orient='records')
+            df_dict_list = df_staff.to_dict(orient='records')
 
-                target_dict = None
-                if isinstance(staf_index, int) and 0 <= staf_index < len(df_dict_list):
-                    if str(df_dict_list[staf_index].get('Nama', '')).strip() == str(selected_staf_name).strip():
-                        target_dict = df_dict_list[staf_index]
+            target_dict = None
+            if isinstance(staf_index, int) and 0 <= staf_index < len(df_dict_list):
+                if str(df_dict_list[staf_index].get('Nama', '')).strip() == str(selected_staf_name).strip():
+                    target_dict = df_dict_list[staf_index]
 
-                if target_dict is None:
-                    for item in df_dict_list:
-                        if str(item.get('Nama', '')).strip() == str(selected_staf_name).strip():
-                            target_dict = item
-                            break
+            if target_dict is None:
+                for item in df_dict_list:
+                    if str(item.get('Nama', '')).strip() == str(selected_staf_name).strip():
+                        target_dict = item
+                        break
 
-                if target_dict is None:
-                    st.error("❌ Ralat: Rekod kakitangan tidak dapat dipadankan untuk simpanan.")
-                    st.stop()
+            if target_dict is None:
+                st.error("❌ Ralat: Rekod kakitangan tidak dapat dipadankan untuk simpanan.")
+                st.stop()
 
-                # 1. KEMASKINI KOD H & JAWATAN
-                kh_val = to_clean_str(h_re_input_kod)
-                dh_val = to_clean_str(h_re_input_detail)
-                target_dict['Kod_H_1'] = kh_val if kh_val else None
-                target_dict['Detail_H_1'] = dh_val if dh_val else None
-                if kh_val:
-                    target_dict['Jawatan'] = kh_val
-                    target_dict['Tugas_Hakiki'] = kh_val
+            # 1. KEMASKINI KOD H & JAWATAN
+            kh_val = to_clean_str(h_re_input_kod)
+            dh_val = to_clean_str(h_re_input_detail)
+            target_dict['Kod_H_1'] = kh_val if kh_val else None
+            target_dict['Detail_H_1'] = dh_val if dh_val else None
+            if kh_val:
+                target_dict['Jawatan'] = kh_val
+                target_dict['Tugas_Hakiki'] = kh_val
 
-                # 2. KEMASKINI PDP
-                total_waktu_calc = 0
-                if str(staf_row.get('Kumpulan', 'Guru')).strip() == "Guru":
-                    for i in range(1, 16):
-                        if i <= max_pdp:
-                            s_val = to_clean_str(pdp_re_inputs.get(f'Subjek_{i}'))
-                            k_val = to_clean_str(pdp_re_inputs.get(f'Kelas_{i}'))
-                            w_val = to_clean_int(pdp_re_inputs.get(f'Waktu_{i}'))
-                        else:
-                            s_val = to_clean_str(target_dict.get(f'Subjek_{i}'))
-                            k_val = to_clean_str(target_dict.get(f'Kelas_{i}'))
-                            w_val = to_clean_int(target_dict.get(f'Waktu_{i}'))
-
-                        target_dict[f'Subjek_{i}'] = s_val if s_val else None
-                        target_dict[f'Kelas_{i}'] = k_val if (s_val and k_val) else None
-                        target_dict[f'Waktu_{i}'] = float(w_val) if (s_val and w_val > 0) else None
-                        if s_val and w_val > 0:
-                            total_waktu_calc += w_val
-
-                target_dict['JUMLAH_WAKTU_PDP'] = float(total_waktu_calc)
-
-                # 3. KEMASKINI PORTFOLIO P
+            # 2. KEMASKINI PDP
+            total_waktu_calc = 0
+            if str(staf_row.get('Kumpulan', 'Guru')).strip() == "Guru":
                 for i in range(1, 16):
-                    if i <= max_p:
-                        kp_val = to_clean_str(p_re_inputs.get(f'Kod_P_{i}'))
-                        dp_val = to_clean_str(p_re_inputs.get(f'Detail_P_{i}'))
+                    if i <= max_pdp:
+                        s_val = to_clean_str(pdp_re_inputs.get(f'Subjek_{i}'))
+                        k_val = to_clean_str(pdp_re_inputs.get(f'Kelas_{i}'))
+                        w_val = to_clean_int(pdp_re_inputs.get(f'Waktu_{i}'))
                     else:
-                        kp_val = to_clean_str(target_dict.get(f'Kod_P_{i}'))
-                        dp_val = to_clean_str(target_dict.get(f'Detail_P_{i}'))
+                        s_val = to_clean_str(target_dict.get(f'Subjek_{i}'))
+                        k_val = to_clean_str(target_dict.get(f'Kelas_{i}'))
+                        w_val = to_clean_int(target_dict.get(f'Waktu_{i}'))
 
-                    target_dict[f'Kod_P_{i}'] = kp_val if kp_val else None
-                    target_dict[f'Detail_P_{i}'] = dp_val if (kp_val and dp_val) else None
+                    target_dict[f'Subjek_{i}'] = s_val if s_val else None
+                    target_dict[f'Kelas_{i}'] = k_val if (s_val and k_val) else None
+                    target_dict[f'Waktu_{i}'] = float(w_val) if (s_val and w_val > 0) else None
+                    if s_val and w_val > 0:
+                        total_waktu_calc += w_val
 
-                # 4. KEMASKINI JAWATANKUASA J (Penyegerakan Ex-Officio H & P dilakukan automatik dalam calculate_workload_df)
-                for i in range(1, 16):
-                    if i <= max_j:
-                        kj_val = to_clean_str(j_re_inputs.get(f'Kod_J_{i}'))
-                        dj_val = to_clean_str(j_re_inputs.get(f'Detail_J_{i}'))
-                    else:
-                        kj_val = to_clean_str(target_dict.get(f'Kod_J_{i}'))
-                        dj_val = to_clean_str(target_dict.get(f'Detail_J_{i}'))
+            target_dict['JUMLAH_WAKTU_PDP'] = float(total_waktu_calc)
 
-                    target_dict[f'Kod_J_{i}'] = kj_val if kj_val else None
-                    target_dict[f'Detail_J_{i}'] = dj_val if (kj_val and dj_val) else None
+            # 3. KEMASKINI PORTFOLIO P
+            for i in range(1, 16):
+                if i <= max_p:
+                    kp_val = to_clean_str(p_re_inputs.get(f'Kod_P_{i}'))
+                    dp_val = to_clean_str(p_re_inputs.get(f'Detail_P_{i}'))
+                else:
+                    kp_val = to_clean_str(target_dict.get(f'Kod_P_{i}'))
+                    dp_val = to_clean_str(target_dict.get(f'Detail_P_{i}'))
 
-                # 5. SIMPAN & KIRA SEMULA DENGAN ENJIN PINTAR MYSG_CORE
-                try:
-                    df_updated_new = pd.DataFrame(df_dict_list)
-                    df_recalculated = calculate_workload_df(df_updated_new, jenis_sek)
-                    st.session_state['staff_df'] = df_recalculated
-                    st.session_state['data_version'] = int(time.time())
+                target_dict[f'Kod_P_{i}'] = kp_val if kp_val else None
+                target_dict[f'Detail_P_{i}'] = dp_val if (kp_val and dp_val) else None
 
-                    if 'audit_log' not in st.session_state:
-                        st.session_state['audit_log'] = []
-                    st.session_state['audit_log'].append({
-                        "timestamp": datetime.now(TZ_MALAYSIA).strftime("%Y-%m-%d %H:%M:%S"),
-                        "action": "KEMASKINI TUGAS",
-                        "staff_name": selected_staf_name
-                    })
+            # 4. KEMASKINI JAWATANKUASA J
+            for i in range(1, 16):
+                if i <= max_j:
+                    kj_val = to_clean_str(j_re_inputs.get(f'Kod_J_{i}'))
+                    dj_val = to_clean_str(j_re_inputs.get(f'Detail_J_{i}'))
+                else:
+                    kj_val = to_clean_str(target_dict.get(f'Kod_J_{i}'))
+                    dj_val = to_clean_str(target_dict.get(f'Detail_J_{i}'))
 
-                    st.toast(f"💾 Agihan tugas {selected_staf_name} berjaya dikemaskini!", icon="✅")
-                    st.success(f"✅ Agihan tugas & penyelarasan jawatankuasa ex-officio bagi **{selected_staf_name}** berjaya dikemaskini!")
-                    time.sleep(1)
-                    st.rerun()
-                except Exception as e:
-                    st.toast("❌ Ralat mengemaskini tugas!", icon="🚨")
-                    st.error(f"❌ Ralat semasa mengemaskini agihan tugas: {str(e)}")
+                target_dict[f'Kod_J_{i}'] = kj_val if kj_val else None
+                target_dict[f'Detail_J_{i}'] = dj_val if (kj_val and dj_val) else None
+
+            # 5. SIMPAN & KIRA SEMULA DENGAN ENJIN PINTAR MYSG_CORE
+            try:
+                df_updated_new = pd.DataFrame(df_dict_list)
+                df_recalculated = calculate_workload_df(df_updated_new, jenis_sek)
+                st.session_state['staff_df'] = df_recalculated
+                st.session_state['data_version'] = int(time.time())
+
+                if 'audit_log' not in st.session_state:
+                    st.session_state['audit_log'] = []
+                st.session_state['audit_log'].append({
+                    "timestamp": datetime.now(TZ_MALAYSIA).strftime("%Y-%m-%d %H:%M:%S"),
+                    "action": "KEMASKINI TUGAS",
+                    "staff_name": selected_staf_name
+                })
+
+                st.toast(f"💾 Agihan tugas {selected_staf_name} berjaya dikemaskini!", icon="✅")
+                st.success(f"✅ Agihan tugas & penyelarasan jawatankuasa ex-officio bagi **{selected_staf_name}** berjaya dikemaskini!")
+                time.sleep(1)
+                st.rerun()
+            except Exception as e:
+                st.toast("❌ Ralat mengemaskini tugas!", icon="🚨")
+                st.error(f"❌ Ralat semasa mengemaskini agihan tugas: {str(e)}")
 
     # BUTANG TAMBAH RUANG DINAMIK
     st.markdown("##### ➕ Tambah Ruang Input Tambahan Penyelarasan (Jika Perlu)")
