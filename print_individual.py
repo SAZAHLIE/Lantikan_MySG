@@ -16,7 +16,7 @@ from mysg_core import (
     MYSG_PORTFOLIO_H_SR,
     MYSG_PORTFOLIO_P,
     MYSG_JAWATANKUASA_J,
-    MYSG_P_TO_J_AUTO_MAP
+    resolve_row_absorptions
 )
 
 TZ_MALAYSIA = timezone(timedelta(hours=8))
@@ -101,9 +101,8 @@ def extract_portfolio_from_row(staf_row):
         if kod and kod != '0':
             perincian = clean_text(staf_row.get(f'Detail_P_{i}'), default='')
             kod_raw = kod.split('|')[0].strip().upper().replace('PR', 'P').replace('PM', 'P')
-            # Selaras dengan fallback 1.0 jam dalam mysg_core.py (Pilihan A)
             jam_val = MYSG_PORTFOLIO_P.get(kod_raw, ('', 1.0))[1]
-            new_list.append({'kod': kod, 'perincian': perincian, 'jam': jam_val})
+            new_list.append({'slot': i, 'kod': kod, 'perincian': perincian, 'jam': jam_val})
     return new_list
 
 
@@ -114,9 +113,8 @@ def extract_jk_from_row(staf_row):
         if kod and kod != '0':
             perincian = clean_text(staf_row.get(f'Detail_J_{i}'), default='')
             kod_raw = kod.split('|')[0].strip().upper().replace('JR', 'J').replace('JM', 'J')
-            # Selaras dengan fallback 0.5 jam dalam mysg_core.py (Pilihan A)
             jam_val = MYSG_JAWATANKUASA_J.get(kod_raw, ('', 0.5))[1]
-            new_list.append({'kod': kod, 'perincian': perincian, 'jam': jam_val})
+            new_list.append({'slot': i, 'kod': kod, 'perincian': perincian, 'jam': jam_val})
     return new_list
 
 
@@ -162,16 +160,12 @@ def generate_appointment_letter_html(staf_row, school_info, *args, **kwargs):
     tarikh_rasmi = get_malay_official_date()
     jawatan_hakiki = format_jawatan_hakiki(staf_row, jenis_sek)
 
-    # KUMPUL KOD JAWATANKUASA YANG DISERAP
-    absorbed_j_codes = []
-    for i in range(1, 16):
-        p_kod = clean_text(staf_row.get(f'Kod_P_{i}'))
-        if p_kod:
-            clean_p = p_kod.split('|')[0].strip().upper().replace('PR', 'P').replace('PM', 'P')
-            if clean_p in MYSG_P_TO_J_AUTO_MAP:
-                for tied_j in MYSG_P_TO_J_AUTO_MAP[clean_p]:
-                    if tied_j not in absorbed_j_codes:
-                        absorbed_j_codes.append(tied_j)
+    abs_info = resolve_row_absorptions(staf_row, jenis_sek)
+    h_injected_j = abs_info["h_injected_j"]
+    h_absorbed_j = abs_info["h_absorbed_j"]
+    p_injected_j = abs_info["p_injected_j"]
+    p_absorbed_j = abs_info["p_absorbed_j"]
+    absorbed_p_slots = abs_info["absorbed_p_slots"]
 
     pdp_html_list = ""
     pdp_list = extract_pdp_from_row(staf_row)
@@ -189,6 +183,7 @@ def generate_appointment_letter_html(staf_row, school_info, *args, **kwargs):
     p_list = extract_portfolio_from_row(staf_row)
     if len(p_list) > 0:
         for idx, item in enumerate(p_list, start=1):
+            slot_i = item.get('slot', 0)
             kod_p = item.get('kod', 'P')
             perincian_p = clean_text(item.get('perincian', ''))
             kod_clean_p = kod_p.split('|')[0].strip().upper()
@@ -196,53 +191,59 @@ def generate_appointment_letter_html(staf_row, school_info, *args, **kwargs):
             nama_p = MYSG_PORTFOLIO_P.get(kod_generik_p, ("", 0))[0]
             kod_papar_p = kod_generik_p.replace('P', prefix_p) if kod_clean_p.startswith('P') and not kod_clean_p.startswith(('PR', 'PM')) else kod_clean_p
 
-            if '|' in kod_p:
-                label_p = kod_p
-            elif nama_p:
-                label_p = f"{kod_papar_p} | {nama_p}"
-            else:
-                label_p = kod_p
-
+            label_p = kod_p if '|' in kod_p else (f"{kod_papar_p} | {nama_p}" if nama_p else kod_p)
             dtl_str = f": {perincian_p}" if perincian_p and perincian_p.lower() not in label_p.lower() else ""
-            p_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.2.{idx}. {label_p}{dtl_str}</div>"
+            h_tag = " <span style='color: #0f4c81; font-style: italic; font-size: 9.5pt;'>(Dirangkum dalam Jawatan Hakiki)</span>" if slot_i in absorbed_p_slots else ""
+            p_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.2.{idx}. {label_p}{dtl_str}{h_tag}</div>"
     else:
         p_html_list += "<div style='margin-bottom: 2px; padding-left: 20px;'>2.2.1. Tiada Portfolio Ditetapkan</div>"
 
-    # JAWATANKUASA (GABUNGAN DB & SUNTIKAN MAYA TANPA DUPLIKASI)
     j_html_list = ""
     j_count = 1
     printed_j_generics = set()
     j_list = extract_jk_from_row(staf_row)
 
-    if len(j_list) > 0:
-        for item in j_list:
-            kod_j = item.get('kod', 'J')
-            perincian_j = clean_text(item.get('perincian', ''))
-            kod_clean = kod_j.split('|')[0].strip().upper()
-            kod_generik = kod_clean.replace('JR', 'J').replace('JM', 'J')
+    for item in j_list:
+        kod_j = item.get('kod', 'J')
+        perincian_j = clean_text(item.get('perincian', ''))
+        kod_clean = kod_j.split('|')[0].strip().upper()
+        kod_generik = kod_clean.replace('JR', 'J').replace('JM', 'J')
 
-            if kod_generik in printed_j_generics:
-                continue
-            printed_j_generics.add(kod_generik)
+        if kod_generik in printed_j_generics:
+            continue
+        printed_j_generics.add(kod_generik)
 
-            name_only = MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0))[0]
-            kod_papar_j = kod_generik.replace('J', prefix_j) if kod_clean.startswith('J') and not kod_clean.startswith(('JR', 'JM')) else kod_clean
-            label_j = f"{kod_papar_j} | {name_only}" if name_only else kod_j
+        name_only = MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0))[0]
+        kod_papar_j = kod_generik.replace('J', prefix_j) if kod_clean.startswith('J') and not kod_clean.startswith(('JR', 'JM')) else kod_clean
+        label_j = f"{kod_papar_j} | {name_only}" if name_only else kod_j
 
-            abaikan_dtl = {name_only.lower(), label_j.lower(), "diserap secara automatik"}
-            dtl_str = f": {perincian_j}" if perincian_j and perincian_j.lower() not in abaikan_dtl else ""
-            diserap_label = " <span style='color: #c0392b; font-style: italic; font-size: 9.5pt;'>(Diserap dalam tugas utama)</span>" if kod_generik in absorbed_j_codes else ""
+        abaikan_dtl = {name_only.lower(), label_j.lower(), "diserap secara automatik"}
+        dtl_str = f": {perincian_j}" if perincian_j and perincian_j.lower() not in abaikan_dtl else ""
 
-            j_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.3.{j_count}. {label_j}{dtl_str}{diserap_label}</div>"
-            j_count += 1
+        if kod_generik in h_absorbed_j:
+            diserap_label = "" if "(tugas hakiki)" in perincian_j.lower() else " <span style='color: #0f4c81; font-style: italic; font-size: 9.5pt;'>(Tugas Hakiki)</span>"
+        elif kod_generik in p_absorbed_j:
+            diserap_label = " <span style='color: #c0392b; font-style: italic; font-size: 9.5pt;'>(Diserap dalam tugas utama)</span>"
+        else:
+            diserap_label = ""
 
-    # SUNTIKAN MAYA JAWATANKUASA TERIKAT
-    for j_clean in absorbed_j_codes:
+        j_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.3.{j_count}. {label_j}{dtl_str}{diserap_label}</div>"
+        j_count += 1
+
+    # Suntikan maya jika baris belum melalui penyegerakan penuh
+    for j_clean, role_lbl in h_injected_j.items():
         if j_clean not in printed_j_generics:
             printed_j_generics.add(j_clean)
             name_only = MYSG_JAWATANKUASA_J.get(j_clean, ("", 0))[0]
-            kod_display = j_clean.replace('J', prefix_j)
-            label_j = f"{kod_display} | {name_only}"
+            label_j = f"{j_clean.replace('J', prefix_j)} | {name_only}"
+            j_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.3.{j_count}. {label_j}: {role_lbl}</div>"
+            j_count += 1
+
+    for j_clean in p_injected_j:
+        if j_clean not in printed_j_generics:
+            printed_j_generics.add(j_clean)
+            name_only = MYSG_JAWATANKUASA_J.get(j_clean, ("", 0))[0]
+            label_j = f"{j_clean.replace('J', prefix_j)} | {name_only}"
             diserap_label = " <span style='color: #c0392b; font-style: italic; font-size: 9.5pt;'>(Diserap dalam tugas utama)</span>"
             j_html_list += f"<div style='margin-bottom: 2px; padding-left: 20px;'>2.3.{j_count}. {label_j}{diserap_label}</div>"
             j_count += 1
@@ -314,11 +315,11 @@ def generate_appointment_letter_html(staf_row, school_info, *args, **kwargs):
             <div style="margin-top: 33pt; font-weight: bold; text-transform: uppercase; font-size: 10.5pt; margin-bottom: 15pt;">
                 ({nama_gb})<br><span style="font-weight: normal; text-transform: none;">{jawatan_gb}<br>{nama_sekolah}</span>
             </div>
-            
+
             <div style="font-size: 8.5pt; margin-bottom: 5pt; line-height: 1.35; text-align: justify; color: #222;">
-                <b>Nota Penyelarasan Tugas:</b> Jawatankuasa yang bertanda <span style="color: #c0392b; font-style: italic;">(Diserap dalam tugas utama)</span> bermaksud tuan/puan turut dilantik secara rasmi sebagai Ahli Jawatankuasa (AJK) bagi jawatankuasa tersebut. Walau bagaimanapun, peruntukan jam beban tugas bagi jawatankuasa ini telah dirangkumkan di dalam portfolio utama tuan/puan bagi mengelakkan pengiraan beban tugas berganda.
+                <b>Nota Penyelarasan Tugas:</b> Tugas yang bertanda <span style="color: #0f4c81; font-style: italic;">(Tugas Hakiki)</span> atau <span style="color: #c0392b; font-style: italic;">(Diserap dalam tugas utama)</span> mengesahkan keahlian rasmi tuan/puan secara <i>ex-officio</i> mengikut struktur MySG KPM, di mana peruntukan jamnya telah dirangkumkan di dalam Jawatan Berportfolio Hakiki (Kod H) atau Portfolio Utama (Kod P) bagi mengelakkan pengiraan beban tugas berganda.
             </div>
-            
+
             {footer_garis_html}
         </div>
         <script>window.onload = function() {{ window.print(); }};</script>
@@ -357,7 +358,7 @@ def generate_individual_detailed_report_html(staf_row, school_info=None, df_all_
 
     jam_tapak_asas = force_get_h_base_hours(staf_row, jenis_sek)
 
-    purata_kumpulan = 38.0
+    purata_kumpulan = 38.5
     if isinstance(df_all_staff, pd.DataFrame) and not df_all_staff.empty and 'JUMLAH_BEBAN_KESELURAHAN' in df_all_staff.columns:
         df_safe = df_all_staff.copy()
         df_safe['JUMLAH_BEBAN_KESELURAHAN'] = pd.to_numeric(df_safe['JUMLAH_BEBAN_KESELURAHAN'], errors='coerce')
@@ -378,7 +379,14 @@ def generate_individual_detailed_report_html(staf_row, school_info=None, df_all_
     else:
         badge_status = '<span style="background-color: #e1effe; color: #1e429f; padding: 2px 6px; border-radius: 10px; font-weight: bold; font-size: 7.5pt;">🔵 RINGAN</span>'
 
-    rows_h_html = f"""<tr style="background-color: #fafafa;"><td style="padding-left: 12px;">• &nbsp; <b>{jawatan_hakiki}</b> <span style="color: #666; font-size: 7pt;">(Masa Pengurusan Hakiki / Persediaan)</span></td><td style="text-align: right; font-weight: bold; width: 20%; color: #0f4c81;">{jam_tapak_asas:.1f} jam</td></tr>"""
+    abs_info = resolve_row_absorptions(staf_row, jenis_sek)
+    h_injected_j = abs_info["h_injected_j"]
+    h_absorbed_j = abs_info["h_absorbed_j"]
+    p_injected_j = abs_info["p_injected_j"]
+    p_absorbed_j = abs_info["p_absorbed_j"]
+    absorbed_p_slots = abs_info["absorbed_p_slots"]
+
+    rows_h_html = f"""<tr style="background-color: #fafafa;"><td style="padding-left: 12px;">• &nbsp; <b>{jawatan_hakiki}</b> <span style="color: #666; font-size: 7pt;">(Masa Pengurusan Hakiki / Persediaan)</span></td><td style="text-align: right; font-weight: bold; width: 22%; color: #0f4c81;">{jam_tapak_asas:.1f} jam</td></tr>"""
 
     pdp_list = extract_pdp_from_row(staf_row)
     kadar_pdp_jam = 40.0 / 60.0 if is_sm else 30.0 / 60.0
@@ -396,34 +404,30 @@ def generate_individual_detailed_report_html(staf_row, school_info=None, df_all_
     else:
         rows_h_html += """<tr style="background-color: #ffffff;"><td style="padding-left: 12px; color: #888;">• &nbsp; <i>Tiada Rekod Pengajaran (PdP) Ditetapkan</i></td><td style="text-align: right; font-weight: bold; color: #888;">0.0 jam</td></tr>"""
 
-    absorbed_j_codes = []
     rows_p_html = ""
     p_list = extract_portfolio_from_row(staf_row)
     if len(p_list) > 0:
         for idx_p, item in enumerate(p_list):
+            slot_i = item.get('slot', 0)
             kod_p = item.get('kod', 'P')
             kod_clean_p = kod_p.split('|')[0].strip().upper()
             clean_p = kod_clean_p.replace('PR', 'P').replace('PM', 'P')
-            if clean_p in MYSG_P_TO_J_AUTO_MAP:
-                for tied_j in MYSG_P_TO_J_AUTO_MAP[clean_p]:
-                    if tied_j not in absorbed_j_codes:
-                        absorbed_j_codes.append(tied_j)
 
-            jam_val = round(float(item.get('jam', 1.0)), 1)
+            jam_asal_p = round(float(item.get('jam', 1.0)), 1)
             bg_color = "#ffffff" if idx_p % 2 == 0 else "#fbfcfd"
             nama_p = MYSG_PORTFOLIO_P.get(clean_p, ("", 0))[0]
             kod_papar_p = clean_p.replace('P', prefix_p) if kod_clean_p.startswith('P') and not kod_clean_p.startswith(('PR', 'PM')) else kod_clean_p
 
-            if '|' in kod_p:
-                label_p = kod_p
-            elif nama_p:
-                label_p = f"{kod_papar_p} | {nama_p}"
-            else:
-                label_p = kod_p
-
+            label_p = kod_p if '|' in kod_p else (f"{kod_papar_p} | {nama_p}" if nama_p else kod_p)
             perincian_p = clean_text(item.get('perincian', ''))
             dtl_str = f": {perincian_p}" if perincian_p and perincian_p.lower() not in label_p.lower() else ""
-            rows_p_html += f"""<tr style="background-color: {bg_color};"><td style="padding-left: 12px;">• &nbsp; <b>{label_p}</b>{dtl_str}</td><td style="text-align: right; font-weight: bold; color: #2b579a;">{jam_val:.1f} jam</td></tr>"""
+
+            if slot_i in absorbed_p_slots:
+                paparan_p_html = f"<span style='text-decoration: line-through; color: #888;'>{jam_asal_p:.1f} jam</span><br><span style='color: #0f4c81; font-weight: bold; font-size: 6.8pt;'>0.0 jam (Dirangkum Kod H)</span>"
+            else:
+                paparan_p_html = f"<span style='font-weight: bold; color: #2b579a;'>{jam_asal_p:.1f} jam</span>"
+
+            rows_p_html += f"""<tr style="background-color: {bg_color};"><td style="padding-left: 12px;">• &nbsp; <b>{label_p}</b>{dtl_str}</td><td style="text-align: right; width: 22%; line-height: 1.2;">{paparan_p_html}</td></tr>"""
     else:
         rows_p_html += """<tr style="background-color: #ffffff;"><td style="padding-left: 12px; color: #888;">• &nbsp; <i>Tiada Portfolio (P) Ditetapkan</i></td><td style="text-align: right; font-weight: bold; color: #888;">0.0 jam</td></tr>"""
 
@@ -432,47 +436,57 @@ def generate_individual_detailed_report_html(staf_row, school_info=None, df_all_
     idx_j = 0
     j_list = extract_jk_from_row(staf_row)
 
-    if len(j_list) > 0:
-        for item in j_list:
-            kod_j = item.get('kod', 'J')
-            kod_clean = kod_j.split('|')[0].strip().upper()
-            kod_generik = kod_clean.replace('JR', 'J').replace('JM', 'J')
+    for item in j_list:
+        kod_j = item.get('kod', 'J')
+        kod_clean = kod_j.split('|')[0].strip().upper()
+        kod_generik = kod_clean.replace('JR', 'J').replace('JM', 'J')
 
-            if kod_generik in printed_j_generics:
-                continue
-            printed_j_generics.add(kod_generik)
+        if kod_generik in printed_j_generics:
+            continue
+        printed_j_generics.add(kod_generik)
 
-            name_only = MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0.5))[0]
-            kod_papar_j = kod_generik.replace('J', prefix_j) if kod_clean.startswith('J') and not kod_clean.startswith(('JR', 'JM')) else kod_clean
-            label_j = f"{kod_papar_j} | {name_only}" if name_only else kod_j
+        name_only = MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0.5))[0]
+        kod_papar_j = kod_generik.replace('J', prefix_j) if kod_clean.startswith('J') and not kod_clean.startswith(('JR', 'JM')) else kod_clean
+        label_j = f"{kod_papar_j} | {name_only}" if name_only else kod_j
 
-            perincian_j = clean_text(item.get('perincian', ''))
-            abaikan_dtl = {name_only.lower(), label_j.lower(), "diserap secara automatik"}
-            dtl_str = f": {perincian_j}" if perincian_j and perincian_j.lower() not in abaikan_dtl else ""
+        perincian_j = clean_text(item.get('perincian', ''))
+        abaikan_dtl = {name_only.lower(), label_j.lower(), "diserap secara automatik"}
+        dtl_str = f": {perincian_j}" if perincian_j and perincian_j.lower() not in abaikan_dtl else ""
 
-            nilai_asal = float(MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0.5))[1])
-            if kod_generik in absorbed_j_codes:
-                paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #c0392b; font-weight: bold; font-size: 7pt;'>0.0 jam (Diserap)</span>"
-            else:
-                jam_val = round(float(item.get('jam', 0.5)), 1)
-                paparan_jam_html = f"<span style='color: #2b579a; font-weight: bold;'>{jam_val:.1f} jam</span>"
+        nilai_asal = float(MYSG_JAWATANKUASA_J.get(kod_generik, ("", 0.5))[1])
+        if kod_generik in h_absorbed_j:
+            paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #0f4c81; font-weight: bold; font-size: 6.8pt;'>0.0 jam (Dirangkum Kod H)</span>"
+        elif kod_generik in p_absorbed_j:
+            paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #c0392b; font-weight: bold; font-size: 6.8pt;'>0.0 jam (Diserap Kod P)</span>"
+        else:
+            jam_val = round(float(item.get('jam', 0.5)), 1)
+            paparan_jam_html = f"<span style='color: #2b579a; font-weight: bold;'>{jam_val:.1f} jam</span>"
 
-            bg_color = "#ffffff" if idx_j % 2 == 0 else "#fbfcfd"
-            rows_j_html += f"""<tr style="background-color: {bg_color}; border-bottom: 1px solid #f0f0f0;"><td style="padding: 2px 4px 2px 12px;">• &nbsp; <b>{label_j}</b>{dtl_str}</td><td style="text-align: right; padding: 2px 4px; width: 20%; line-height: 1.2;">{paparan_jam_html}</td></tr>"""
-            idx_j += 1
+        bg_color = "#ffffff" if idx_j % 2 == 0 else "#fbfcfd"
+        rows_j_html += f"""<tr style="background-color: {bg_color}; border-bottom: 1px solid #f0f0f0;"><td style="padding: 2px 4px 2px 12px;">• &nbsp; <b>{label_j}</b>{dtl_str}</td><td style="text-align: right; padding: 2px 4px; width: 22%; line-height: 1.2;">{paparan_jam_html}</td></tr>"""
+        idx_j += 1
 
-    # SUNTIKAN MAYA JAWATANKUASA TERIKAT
-    for j_clean in absorbed_j_codes:
+    # Suntikan maya jika terdapat JK Ex-Officio yang belum tersenarai
+    for j_clean, role_lbl in h_injected_j.items():
         if j_clean not in printed_j_generics:
             printed_j_generics.add(j_clean)
             name_only = MYSG_JAWATANKUASA_J.get(j_clean, ("", 1.0))[0]
-            kod_display = j_clean.replace('J', prefix_j)
-            label_j = f"{kod_display} | {name_only}"
+            label_j = f"{j_clean.replace('J', prefix_j)} | {name_only}"
             nilai_asal = float(MYSG_JAWATANKUASA_J.get(j_clean, ("", 1.0))[1])
-
-            paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #c0392b; font-weight: bold; font-size: 7pt;'>0.0 jam (Diserap)</span>"
+            paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #0f4c81; font-weight: bold; font-size: 6.8pt;'>0.0 jam (Dirangkum Kod H)</span>"
             bg_color = "#ffffff" if idx_j % 2 == 0 else "#fbfcfd"
-            rows_j_html += f"""<tr style="background-color: {bg_color}; border-bottom: 1px solid #f0f0f0;"><td style="padding: 2px 4px 2px 12px;">• &nbsp; <b>{label_j}</b></td><td style="text-align: right; padding: 2px 4px; width: 20%; line-height: 1.2;">{paparan_jam_html}</td></tr>"""
+            rows_j_html += f"""<tr style="background-color: {bg_color}; border-bottom: 1px solid #f0f0f0;"><td style="padding: 2px 4px 2px 12px;">• &nbsp; <b>{label_j}</b>: {role_lbl}</td><td style="text-align: right; padding: 2px 4px; width: 22%; line-height: 1.2;">{paparan_jam_html}</td></tr>"""
+            idx_j += 1
+
+    for j_clean in p_injected_j:
+        if j_clean not in printed_j_generics:
+            printed_j_generics.add(j_clean)
+            name_only = MYSG_JAWATANKUASA_J.get(j_clean, ("", 1.0))[0]
+            label_j = f"{j_clean.replace('J', prefix_j)} | {name_only}"
+            nilai_asal = float(MYSG_JAWATANKUASA_J.get(j_clean, ("", 1.0))[1])
+            paparan_jam_html = f"<span style='text-decoration: line-through; color: #888;'>{nilai_asal:.1f} jam</span><br><span style='color: #c0392b; font-weight: bold; font-size: 6.8pt;'>0.0 jam (Diserap Kod P)</span>"
+            bg_color = "#ffffff" if idx_j % 2 == 0 else "#fbfcfd"
+            rows_j_html += f"""<tr style="background-color: {bg_color}; border-bottom: 1px solid #f0f0f0;"><td style="padding: 2px 4px 2px 12px;">• &nbsp; <b>{label_j}</b></td><td style="text-align: right; padding: 2px 4px; width: 22%; line-height: 1.2;">{paparan_jam_html}</td></tr>"""
             idx_j += 1
 
     if idx_j == 0:
@@ -533,22 +547,22 @@ def generate_individual_detailed_report_html(staf_row, school_info=None, df_all_
                     <div style="font-weight: bold; color: #c0392b; margin-bottom: 2px; text-transform: uppercase;">📌 KETETAPAN & GARIS PANDUAN PENGIRAAN BEBAN KERJA (MYSG KPM)</div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px; border-bottom: 1px solid #e0e0e0; padding-bottom: 2px; margin-bottom: 2px; font-weight: 500;">
                         <div>• <b>Masa Asas 45 Jam:</b> Ditetapkan JPA selaras dengan <i>International Labour Organization</i> (ILO).</div>
-                        <div>• <b>Pelaksanaan Masa (PGB & AKP):</b> Berdasarkan waktu bekerja pejabat (38 jam 30 min bekerja + 6 jam 30 min rehat).</div>
-                        <div>• <b>Pelaksanaan Masa (Guru):</b> Gabungan Waktu Persekolahan (PdP & Bukan) + Luar Waktu (Kokurikulum & Lain-lain).</div>
+                        <div>• <b>Pelaksanaan Masa (PGB & AKP):</b> Berdasarkan waktu bekerja pejabat (38.5 jam kerja hakiki + 6.5 jam rehat).</div>
+                        <div>• <b>Pelaksanaan Masa (Guru):</b> Gabungan Waktu Persekolahan (PdP & Persediaan) + Luar Waktu (Kokurikulum & Rencam).</div>
                         <div>• <b>Tugasan Cuti Sekolah:</b> PGB boleh mengarahkan guru bertugas cuti sekolah maks separuh dari cuti (Maks. 22 Hari/Tahun).</div>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px;">
-                        <div>• <b>1. Pentadbir:</b> PdP minimum (3.0–6.0 Jam/Minggu). Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J).</div>
+                        <div>• <b>1. Pentadbir & GKMP:</b> Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J) mengikut pelepasan waktu PdP.</div>
                         <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu, termasuk 10.0 Jam Persediaan). Lebih 45 Jam dikira <b>TINGGI</b>.</div>
-                        <div>• <b>3. Guru Khusus (GPM/Data/GBK):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
-                        <div>• <b>4. AKP:</b> Masa kerja pejabat operasi (40.0 Jam/Minggu). Beban sampingan (Kod P/J) terhad.</div>
+                        <div>• <b>3. Guru Khusus (GPM/Data/Bestari/GBK):</b> Peranan Setiausaha/AJK JK bidang hakiki dirangkum terus dalam Tapak Kod H.</div>
+                        <div>• <b>4. AKP:</b> Masa kerja pejabat hakiki (38.5 Jam/Minggu). Beban jawatankuasa luar bidang terhad (1–2 JK).</div>
                     </div>
-                    <div style="margin-top: 4px; padding-top: 3px; border-top: 1px dotted #ccc; font-style: italic; color: #c0392b;">
-                        * <b>Penyelarasan Jam (Diserap):</b> Label <b>0.0 jam (Diserap)</b> bermaksud peruntukan masa bagi jawatankuasa tersebut telah pun dirangkumkan secara automatik di dalam pakej jam portfolio utama (seperti Guru Kelas / Ketua Panitia / Penyelaras) bagi mengelakkan pengiraan beban berganda (double-counting).
+                    <div style="margin-top: 4px; padding-top: 3px; border-top: 1px dotted #ccc; font-style: italic; color: #334155;">
+                        * <b>Kawalan Anti-Pertindihan (0.0 Jam):</b> Label <b style="color:#0f4c81;">(Dirangkum Kod H)</b> bermaksud tugas tersebut adalah sebahagian daripada skop Jawatan Hakiki pegawai, manakala <b style="color:#c0392b;">(Diserap Kod P)</b> bermaksud jam jawatankuasa telah dirangkumkan dalam pakej Portfolio Utama (cth: Guru Kelas / Ketua Panitia / SU Sukan).
                     </div>
                 </div>
                 <div class="print-footer-container">
-                    <div><i>Dokumen Rasmi Dijana Menerusi Sistem Pengurusan Beban Kerja MySG KPM ({kod_sekolah}) | Tarikh Cetakan: <b>{tarikh_hari}</b></i></div>
+                    <div><i>Dokumen Rasmi Dijana Menerusi MySG KPM: Sistem Pengurusan & Analisis Beban Kerja ({kod_sekolah}) | Tarikh Cetakan: <b>{tarikh_hari}</b></i></div>
                     <div style="white-space: nowrap; font-weight: bold;">[ Halaman 1 daripada 1 ]</div>
                 </div>
             </div>
