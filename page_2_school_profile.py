@@ -1,7 +1,7 @@
 """
 ========================================================================
 SISTEM PENGURUSAN & PENGIRAAN BEBAN KERJA KAKITANGAN SEKOLAH (MYSG KPM)
-PAGE 2 - PENDAFTARAN PROFIL SEKOLAH (PURE ZERO-STORAGE & CLEAN FORM)
+PAGE 2 - PENDAFTARAN PROFIL SEKOLAH (TANPA INPUT PIN PENTADBIR)
 ========================================================================
 """
 
@@ -102,12 +102,6 @@ def render_page_2():
                 value=info_sec.get('cogan_kata', ''),
                 placeholder="Contoh: BERILMU, BERAMAL, BERBAKTI"
             )
-            admin_pin = st.text_input(
-                "Tetapan PIN Keselamatan Pentadbir *",
-                value=info_sec.get('admin_pin', '1234'),
-                type="password",
-                help="PIN ini diperlukan untuk mendaftar, membuang, atau merombak tugas kakitangan."
-            )
 
             st.markdown("🖼️ **Muat Naik Lencana Sekolah (Pilihan)**")
             uploaded_logo = st.file_uploader(
@@ -146,7 +140,6 @@ def render_page_2():
 
                 alamat_parts = [p.strip() for p in [alamat_1, alamat_2, negeri_negara.upper()] if p and p.strip()]
                 alamat_penuh = ", ".join(alamat_parts)
-                clean_pin = admin_pin.strip() if admin_pin.strip() else "1234"
                 clean_ruj = no_rujukan.strip()
                 fallback_jaw_gb = "Pengetua" if "Menengah" in jenis_sek else "Guru Besar"
 
@@ -167,14 +160,12 @@ def render_page_2():
                     'no_rujukan': clean_ruj,
                     'ruj_kami': clean_ruj,
                     'cogan_kata': cogan_kata.strip(),
-                    'admin_pin': clean_pin,
                     'tahun_sesi': tahun_sesi,
                     'logo_base64': logo_b64
                 }
 
                 st.session_state['school_info'] = updated_info
 
-                # Kira semula beban kerja secara automatik sekiranya peringkat sekolah bertukar (SR <-> SM)
                 df_cur = st.session_state.get('staff_df')
                 if isinstance(df_cur, pd.DataFrame) and not df_cur.empty:
                     st.session_state['staff_df'] = calculate_workload_df(df_cur, jenis_sek)
