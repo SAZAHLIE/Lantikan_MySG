@@ -1,7 +1,7 @@
 """
 ========================================================================
 MYSG KPM: SISTEM PENGURUSAN & ANALISIS BEBAN KERJA
-MODULE: PAGE 3 - MAIN SYSTEM CONTROLLER (DENGAN SIDEBAR PROFIL)
+MODULE: PAGE 3 - MAIN SYSTEM CONTROLLER (DENGAN SIDEBAR PROFIL BERSIH)
 ========================================================================
 """
 
@@ -43,8 +43,7 @@ def render_page_3():
             'emel_rasmi': 'xba2004@moe.edu.my',
             'nama_gb': 'SAZAHLIE BIN SAPAR',
             'jawatan_gb': 'Guru Besar',
-            'cogan_kata': '',
-            'admin_pin': '1234'
+            'cogan_kata': ''
         }
 
     school_info = st.session_state['school_info']
@@ -85,7 +84,6 @@ def render_page_3():
 
                 ruj = st.text_input("No. Rujukan Lantikan:", value=school_info.get('no_rujukan', school_info.get('ruj_kami', '')))
                 cogan = st.text_input("Cogan Kata Sekolah:", value=school_info.get('cogan_kata', ''))
-                pin_adm = st.text_input("PIN Keselamatan Pentadbir:", value=school_info.get('admin_pin', '1234'), type="password")
 
                 new_logo = st.file_uploader("Kemas Kini Lencana (PNG/JPG)", type=['png', 'jpg', 'jpeg'])
 
@@ -104,7 +102,6 @@ def render_page_3():
 
                         alamat_parts = [p.strip() for p in [a1, a2, neg.upper()] if p and p.strip()]
                         alamat_penuh = ", ".join(alamat_parts)
-                        clean_pin = pin_adm.strip() if pin_adm.strip() else str(school_info.get('admin_pin', '1234'))
                         clean_ruj = ruj.strip()
                         fallback_jaw = "Pengetua" if "Menengah" in j_sek else "Guru Besar"
 
@@ -126,11 +123,9 @@ def render_page_3():
                             'no_rujukan': clean_ruj,
                             'ruj_kami': clean_ruj,
                             'cogan_kata': cogan.strip(),
-                            'admin_pin': clean_pin,
                             'logo_base64': logo_b64
                         }
 
-                        # Kira semula jadual kakitangan sekiranya peringkat institusi bertukar
                         df_cur = st.session_state.get('staff_df')
                         if isinstance(df_cur, pd.DataFrame) and not df_cur.empty:
                             st.session_state['staff_df'] = calculate_workload_df(df_cur, j_sek)
