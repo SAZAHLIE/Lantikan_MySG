@@ -6,7 +6,7 @@ APP UTAMA - STREAMLIT ENTRY POINT (ZERO-SERVER-STORAGE COMPLIANT)
 """
 
 import streamlit as st
-from mysg_core import SYSTEM_NAME, SYSTEM_VERSION
+from mysg_core import SYSTEM_NAME
 
 st.set_page_config(
     page_title=SYSTEM_NAME,
@@ -16,13 +16,13 @@ st.set_page_config(
 )
 
 # -------------------------------------------------------------------
-# [BARU] SUNTIKAN CSS UNTUK NAIK TARAF UI (MESRA PENGGUNA)
+# SUNTIKAN CSS UNTUK NAIK TARAF UI (MESRA PENGGUNA)
 # -------------------------------------------------------------------
 st.markdown("""
 <style>
     /* 1. SKALA FONT ASAS: Besarkan teks biasa untuk mudah dibaca */
-    html, body, [class*="css"]  {
-        font-size: 16px !important; 
+    html, body, [class*="css"] {
+        font-size: 16px !important;
     }
 
     /* 2. TAJUK (HEADERS): Lebih jelas dan berhierarki */
@@ -31,50 +31,54 @@ st.markdown("""
     h3 { font-size: 1.5rem !important; }
 
     /* 3. BUTANG TINDAKAN (CTA): Lebih besar, tebal, dan mudah diklik */
-    .stButton > button {
-        min-height: 50px !important;
-        font-size: 16px !important;
+    .stButton > button, .stDownloadButton > button {
+        min-height: 48px !important;
+        font-size: 15.5px !important;
         font-weight: 600 !important;
         border-radius: 8px !important;
     }
-    
-    /* Efek hover pada butang supaya lebih interaktif */
-    .stButton > button:hover {
-        transform: translateY(-2px);
+
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        transform: translateY(-1px);
         box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        border-color: #ff4b4b !important;
-        color: #ff4b4b !important;
     }
 
-    /* 4. RUANG INPUT (Borang/Fail): Ketinggian ditambah untuk keselesaan */
+    /* 4. RUANG INPUT (Borang/Fail): Ketinggian selesa */
     .stTextInput > div > div > input,
     .stSelectbox > div > div > div,
     .stFileUploader {
         font-size: 15px !important;
-        padding: 10px !important;
     }
 
-    /* 5. RUANG BERNAFAS (Padding): Jarakkan elemen supaya tidak padat */
+    /* 5. RUANG BERNAFAS (Padding) */
     .block-container {
         padding-top: 2rem !important;
         padding-bottom: 3rem !important;
-        max-width: 1200px !important; /* Hadkan lebar maksimum supaya kemas di skrin besar */
+        max-width: 1240px !important;
     }
 </style>
 """, unsafe_allow_html=True)
 
 # -------------------------------------------------------------------
-# SEKATAN KLIK KANAN & PINTASAN PEMBANGUN (PENYUNTIKAN PARENT WINDOW)
+# SEKATAN KLIK KANAN & PINTASAN PEMBANGUN (MEMBENARKAN SUNTINGAN INPUT)
 # -------------------------------------------------------------------
 st.components.v1.html("""
     <script>
     (function() {
-        // Dapatkan rujukan kepada tetingkap utama pelayar (Parent Document)
         var targetDoc = window.parent ? window.parent.document : document;
         var targetWin = window.parent ? window.parent : window;
 
-        // 1. Mematikan Menu Klik Kanan secara menyeluruh pada Parent Window
+        if (targetWin.__mysgSecurityBound) return;
+        targetWin.__mysgSecurityBound = true;
+
+        function isEditableField(el) {
+            if (!el || !el.tagName) return false;
+            var tag = el.tagName.toUpperCase();
+            return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
+        }
+
         function disableRightClick(e) {
+            if (isEditableField(e.target)) return true;
             if (e.stopPropagation) e.stopPropagation();
             if (e.preventDefault) e.preventDefault();
             e.returnValue = false;
@@ -82,46 +86,36 @@ st.components.v1.html("""
         }
 
         targetDoc.addEventListener('contextmenu', disableRightClick, true);
-        targetWin.addEventListener('contextmenu', disableRightClick, true);
 
-        // 2. Mematikan Selection Teks & Dragging pada Pelayar
-        targetDoc.addEventListener('selectstart', function(e) { e.preventDefault(); }, false);
-        targetDoc.addEventListener('dragstart', function(e) { e.preventDefault(); }, false);
+        targetDoc.addEventListener('selectstart', function(e) {
+            if (isEditableField(e.target)) return true;
+            e.preventDefault();
+        }, false);
 
-        // 3. Mematikan Pintasan Kekunci DevTools & View Source (F12, Ctrl+U, Ctrl+Shift+I, Ctrl+S)
+        targetDoc.addEventListener('dragstart', function(e) {
+            if (isEditableField(e.target)) return true;
+            e.preventDefault();
+        }, false);
+
         function disableShortcuts(e) {
             var evt = e || targetWin.event;
             var keyCode = evt.keyCode || evt.which;
             var ctrlOrCmd = evt.ctrlKey || evt.metaKey;
 
-            // F12 Key
             if (keyCode === 123) {
                 evt.preventDefault();
                 return false;
             }
 
             if (ctrlOrCmd) {
-                // Ctrl+U / Cmd+U (View Source)
-                if (keyCode === 85) {
+                if (keyCode === 85 || keyCode === 83) {
                     evt.preventDefault();
                     return false;
                 }
-                // Ctrl+S / Cmd+S (Save Page)
-                if (keyCode === 83) {
-                    evt.preventDefault();
-                    return false;
-                }
-                // Ctrl+P / Cmd+P (Print Default Browser)
-                if (keyCode === 80) {
-                    evt.preventDefault();
-                    return false;
-                }
-                // Ctrl+Shift+I / Ctrl+Shift+J / Ctrl+Shift+C (Inspect Elements)
                 if (evt.shiftKey && (keyCode === 73 || keyCode === 74 || keyCode === 67)) {
                     evt.preventDefault();
                     return false;
                 }
-                // Cmd+Option+I (Safari / Mac DevTools)
                 if (evt.altKey && (keyCode === 73 || keyCode === 74)) {
                     evt.preventDefault();
                     return false;
@@ -130,7 +124,6 @@ st.components.v1.html("""
         }
 
         targetDoc.addEventListener('keydown', disableShortcuts, true);
-        targetWin.addEventListener('keydown', disableShortcuts, true);
     })();
     </script>
 """, height=0)
@@ -141,13 +134,13 @@ from page_3_main_system import render_page_3
 from navigation_component import render_navigation_bar
 from footer_component import render_footer
 
+
 def main():
     if 'current_step' not in st.session_state:
         st.session_state.current_step = 1
 
     current = st.session_state.current_step
 
-    # 1. PAPARKAN KANDUNGAN HALAMAN
     if current == 1:
         render_page_1()
     elif current == 2:
@@ -155,11 +148,9 @@ def main():
     elif current == 3:
         render_page_3()
 
-    # 2. PAPARKAN BAR NAVIGASI (DI ATAS FOOTER)
     render_navigation_bar(current_step=current, total_steps=3)
-
-    # 3. PAPARKAN FOOTER RASMI
     render_footer()
+
 
 if __name__ == "__main__":
     main()
