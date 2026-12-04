@@ -30,7 +30,8 @@ def safe_numeric_series(df, col_name):
 
 def classify_staff_group(row):
     """Mengelaskan kakitangan kepada 4 kumpulan utama MySG secara tepat."""
-    kod_h = clean_str(row.get('Kod_H_1', ''), default="").split('|')[0].strip().upper()
+    raw_kh = clean_str(row.get('Kod_H_1', ''), default="")
+    kod_h = raw_kh.split('|')[0].split(' - ')[0].strip().upper()
     jawatan = clean_str(row.get('Jawatan', ''), default="").upper()
     detail_h = clean_str(row.get('Detail_H_1', ''), default="").upper()
     kumpulan = clean_str(row.get('Kumpulan', ''), default="").upper()
@@ -103,7 +104,11 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
         df_calc['Jam_Port_H'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_H')
         df_calc['Jam_Port_P'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_PORTFOLIO_P')
         df_calc['Jam_JK'] = safe_numeric_series(df_calc, 'JUMLAH_JAM_JAWATANKUASA')
-        df_calc['Jam_Total'] = df_calc['Jam_PdP'] + df_calc['Jam_Port_H'] + df_calc['Jam_Port_P'] + df_calc['Jam_JK']
+
+        if 'JUMLAH_BEBAN_KESELURAHAN' in df_calc.columns:
+            df_calc['Jam_Total'] = safe_numeric_series(df_calc, 'JUMLAH_BEBAN_KESELURAHAN')
+        else:
+            df_calc['Jam_Total'] = df_calc['Jam_PdP'] + df_calc['Jam_Port_H'] + df_calc['Jam_Port_P'] + df_calc['Jam_JK']
 
         df_calc['Kategori_Kumpulan'] = df_calc.apply(classify_staff_group, axis=1)
         groups = sorted(df_calc['Kategori_Kumpulan'].unique())
@@ -200,7 +205,7 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
                     font-family: Arial, sans-serif;
                 }}
                 @bottom-left {{
-                    content: "Dokumen Rasmi Dijana Menerusi Sistem Pengurusan Beban Kerja MySG KPM ({kod_sekolah}) | Tarikh Cetakan: {tarikh_hari}";
+                    content: "Dokumen Rasmi Dijana Menerusi MySG KPM: Sistem Pengurusan & Analisis Beban Kerja ({kod_sekolah}) | Tarikh Cetakan: {tarikh_hari}";
                     font-size: 8pt;
                     font-style: italic;
                     color: #555;
@@ -327,22 +332,26 @@ def generate_detailed_comparison_html(df_staff, title="LAPORAN BEBAN KERJA KESEL
             
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px; border-bottom: 1px solid #e0e0e0; padding-bottom: 4px; margin-bottom: 4px; font-weight: 500;">
                 <div>• <b>Masa Asas 45 Jam:</b> Ditetapkan JPA selaras dengan <i>International Labour Organization</i> (ILO).</div>
-                <div>• <b>Pelaksanaan Masa 45 Jam (PGB & AKP):</b> Berdasarkan waktu bekerja pejabat (38 jam 30 minit bekerja + 6 jam 30 minit rehat).</div>
-                <div>• <b>Pelaksanaan Masa 45 Jam (Guru):</b> Gabungan Waktu Persekolahan (PdP & Bukan PdP) + Luar Waktu Persekolahan (Kokurikulum & Lain-lain/Rencam).</div>
+                <div>• <b>Pelaksanaan Masa 45 Jam (PGB & AKP):</b> Berdasarkan waktu bekerja pejabat (38.5 jam masa bekerja hakiki + 6.5 jam waktu rehat).</div>
+                <div>• <b>Pelaksanaan Masa 45 Jam (Guru):</b> Gabungan Waktu Persekolahan (PdP & Persediaan) + Luar Waktu Persekolahan (Kokurikulum & Rencam).</div>
                 <div>• <b>Tugasan Cuti Sekolah:</b> PGB boleh mengarahkan guru bertugas cuti sekolah maksimum separuh daripada jumlah hari cuti (Maks. 22 Hari/Tahun).</div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px 15px;">
-                <div>• <b>1. Pentadbir:</b> PdP minimum (3.0–6.0 Jam/Minggu). Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J).</div>
+                <div>• <b>1. Pentadbir & GKMP:</b> Fokus Portfolio Hakiki (Kod H) & Kepimpinan JK (Kod J) mengikut pelepasan waktu PdP rasmi.</div>
                 <div>• <b>2. Guru Akademik:</b> Beban optimum (37.0 - 45.0 Jam/Minggu, termasuk 10.0 Jam Persediaan). Lebih 45 Jam dikira <b>TINGGI</b>.</div>
-                <div>• <b>3. Guru Khusus (GPM/Data/GBK):</b> Pengurangan PdP untuk menampung masa pengurusan hakiki.</div>
-                <div>• <b>4. AKP:</b> Masa kerja pejabat operasi (40.0 Jam/Minggu). Beban sampingan (Kod P/J) terhad.</div>
+                <div>• <b>3. Guru Khusus (GPM/Data/Bestari/GBK):</b> Peranan Setiausaha/AJK JK bidang hakiki dirangkum terus dalam Tapak Kod H.</div>
+                <div>• <b>4. AKP:</b> Masa kerja pejabat hakiki (38.5 Jam/Minggu daripada 45 Jam Waktu Pejabat JPA). Beban JK luar skop terhad (1–2 JK).</div>
+            </div>
+
+            <div style="margin-top: 4px; padding-top: 3px; border-top: 1px dotted #ccc; font-style: italic; color: #334155;">
+                * <b>Kawalan Anti-Pertindihan Ex-Officio:</b> Peruntukan jam bagi jawatankuasa hakiki (Kod H &rarr; P/J) dan pakej portfolio utama (Kod P &rarr; J) diserap secara automatik (0.0 jam) bagi mengelakkan pengiraan beban tugas berganda.
             </div>
         </div>
 
         <div class="print-footer-container">
-            <div><i>Dokumen Rasmi Dijana Menerusi Sistem Pengurusan Beban Kerja MySG KPM ({kod_sekolah}) | Tarikh Cetakan: <b>{tarikh_hari}</b></i></div>
-            <div style="white-space: nowrap; font-weight: bold;">[ Halaman 1 daripada 1 ]</div>
+            <div><i>Dokumen Rasmi Dijana Menerusi MySG KPM: Sistem Pengurusan & Analisis Beban Kerja ({kod_sekolah}) | Tarikh Cetakan: <b>{tarikh_hari}</b></i></div>
+            <div style="white-space: nowrap; font-weight: bold;">[ Cetakan Rasmi Pentadbiran ]</div>
         </div>
 
         <script>
