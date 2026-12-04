@@ -205,9 +205,9 @@ def render_page_1():
             """
             <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: 4px solid #059669; border-radius: 12px; padding: 20px; height: 100%; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03);">
                 <div style="font-size: 24px; margin-bottom: 8px;">⚡</div>
-                <h3 class="card-title">Kecekapan Operasi</h3>
+                <h3 class="card-title">Kecekapan Operasi 1-Klik</h3>
                 <p class="body-text">
-                    Mengurangkan masa penyelarasan agihan tugas tahunan daripada beberapa minggu kepada beberapa klik sahaja, lengkap dengan simpanan Vault terenkripsi (.mysg).
+                    Mengurangkan masa penyelarasan agihan tugas tahunan kepada beberapa klik sahaja, lengkap dengan muat turun fail kerja (.mysg) dan eksport Excel tanpa kerumitan kata laluan.
                 </p>
             </div>
             """,
@@ -225,6 +225,7 @@ def render_page_1():
             * **Ambang Beban Seimbang:** **37.0 – 45.0 Jam / Minggu** (`> 45.0 Jam` = Tinggi)
             * **Sekolah Rendah:** 1 Waktu PdP = 30 Minit (`0.50 Jam`) + `10.0 Jam` Persediaan
             * **Sekolah Menengah:** 1 Waktu PdP = 40 Minit (`0.67 Jam`) + `10.0 Jam` Persediaan
+            * **AKP & PGB:** Waktu Pejabat 45 Jam (`38.5 Jam` kerja hakiki + `6.5 Jam` rehat)
 
             **💼 Portfolio Berjawatan Hakiki (HR / HM):**
             * Setiap staf memegang **1 Jawatan Hakiki Utama** (`Kod_H_1`: `HR01–HR37` bagi SR atau `HM01–HM75` bagi SM).
@@ -261,8 +262,8 @@ def render_page_1():
             st.markdown("""
             🔒 **Perlindungan Data Peribadi (PDPA & Zero-Server-Storage):**
             * **Tiada Pangkalan Data Pelayan:** Data sekolah dan maklumat peribadi staf (Nama, No. KP, Gred) **TIDAK DISIMPAN** pada pelayan awam cloud.
-            * **Enkripsi AES-256:** Fail *Vault* (`.mysg`) dilindungi sepenuhnya dengan teknologi enkripsi secara automatik.
-            * **Pembersihan Memori:** Memori sementara (*session state*) dipadamkan secara automatik apabila anda menekan butang **Keluar Sistem**.
+            * **Penyulitan Latar Belakang Automatik:** Fail simpanan kerja (`.mysg`) dilindungi secara automatik tanpa membebankan pengguna dengan kata laluan manual.
+            * **Pembersihan Memori:** Memori sementara (*session state*) dibersihkan apabila anda memilih keluar sistem.
             """)
         with col_sec2:
             st.markdown("""
@@ -274,16 +275,16 @@ def render_page_1():
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # 5. MODUL STORAN VAULT TERENKRIPSI & PEMILIHAN MOD
-    st.markdown("<h2 class='section-header'>🔑 Modul Storan Selamat (Zero-Server-Storage)</h2>", unsafe_allow_html=True)
+    # 5. MODUL STORAN FAIL KERJA & PEMILIHAN MOD
+    st.markdown("<h2 class='section-header'>📂 Akses Sistem & Fail Kerja Sekolah</h2>", unsafe_allow_html=True)
     st.info(
-        "Sistem ini mematuhi Akta Perlindungan Data Peribadi (PDPA). "
-        "Tiada data disimpan pada pelayan. Anda boleh memuat naik atau memuat turun fail vault terenkripsi (.mysg) dengan selamat."
+        "Sistem ini beroperasi secara Zero-Server-Storage (mematuhi PDPA). "
+        "Anda boleh menyambung kerja dengan memuat naik fail simpanan (.mysg) atau memulakan profil baharu."
     )
 
     mode = st.radio(
         "Pilih Mod Akses:",
-        ["📂 Pengguna Ulangan (Buka Vault Terenkripsi .mysg)", "🆕 Pengguna Baru / Kemaskini Profil Manual"],
+        ["📂 Pengguna Ulangan (Buka Fail Simpanan .mysg)", "🆕 Pengguna Baru / Kemaskini Profil Manual"],
         horizontal=True,
         key="p1_mode_select"
     )
@@ -291,13 +292,13 @@ def render_page_1():
     st.markdown("---")
 
     # MOD 1: PENGGUNA ULANGAN
-    if mode == "📂 Pengguna Ulangan (Buka Vault Terenkripsi .mysg)":
-        st.markdown("<h3 class='card-title' style='font-size: 18px !important;'>🔓 Buka Fail Vault Terenkripsi</h3>", unsafe_allow_html=True)
-        uploaded_vault = st.file_uploader("Muat naik fail Vault Sekolah (.mysg / .json):", type=["mysg", "json", "vault"], key="p1_upload_vault")
+    if mode == "📂 Pengguna Ulangan (Buka Fail Simpanan .mysg)":
+        st.markdown("<h3 class='card-title' style='font-size: 18px !important;'>🔓 Buka Fail Simpanan Sekolah (.mysg)</h3>", unsafe_allow_html=True)
+        uploaded_vault = st.file_uploader("Muat naik fail simpanan sekolah (.mysg / .json):", type=["mysg", "json", "vault"], key="p1_upload_vault")
 
-        if st.button("🔓 Dekrip & Buka Data Sekolah", type="primary", use_container_width=True, key="p1_btn_decrypt"):
+        if st.button("📂 Muat & Buka Data Sekolah", type="primary", use_container_width=True, key="p1_btn_decrypt"):
             if not uploaded_vault:
-                st.error("⚠️ Sila muat naik fail vault terlebih dahulu.")
+                st.error("⚠️ Sila muat naik fail simpanan terlebih dahulu.")
             else:
                 try:
                     encrypted_bytes = uploaded_vault.read()
@@ -315,16 +316,16 @@ def render_page_1():
                         df_processed = calculate_workload_df(df_raw, jenis_sekolah)
                         st.session_state.staff_df = df_processed
                         st.session_state.data_version = int(time.time())
-                        st.success(f"✅ Vault berjaya didekrip! {len(df_processed)} rekod staf dan profil sekolah telah dimuatkan.")
+                        st.success(f"✅ Fail berjaya dibuka! {len(df_processed)} rekod staf dan profil sekolah telah dimuatkan.")
                     else:
                         st.session_state.staff_df = calculate_workload_df(generate_empty_106_col_df(), jenis_sekolah)
-                        st.warning("⚠️ Vault didekrip tetapi tiada rekod data staf ditemui.")
+                        st.warning("⚠️ Fail dibuka tetapi tiada rekod data staf ditemui.")
 
                     st.session_state.current_step = 3
                     st.rerun()
 
                 except Exception:
-                    st.error("❌ Ralat: Fail vault tidak sah, telah rosak, atau menggunakan format versi yang tidak disokong.")
+                    st.error("❌ Ralat: Fail tidak sah, telah rosak, atau format tidak disokong.")
 
     # MOD 2: PENGGUNA BARU
     else:
@@ -332,7 +333,6 @@ def render_page_1():
         st.caption("Lengkapkan maklumat profil sekolah di bawah. Anda boleh memuat naik fail CSV staf sekarang, atau memulakan sistem dengan pangkalan data kosong.")
 
         info_sec = st.session_state.get('school_info', {})
-
         col_s1, col_s2 = st.columns(2)
 
         with col_s1:
@@ -373,13 +373,6 @@ def render_page_1():
                 placeholder="Contoh: BERILMU, BERAMAL, BERBAKTI",
                 key="input_cogan_kata_p1"
             )
-            admin_pin = st.text_input(
-                "Tetapan PIN Keselamatan Pentadbir *",
-                value=info_sec.get('admin_pin', '1234'),
-                type="password",
-                help="PIN ini diperlukan untuk mendaftar, membuang, atau merombak tugas kakitangan.",
-                key="input_admin_pin_p1"
-            )
 
             st.markdown("🖼️ **Muat Naik Lencana Sekolah (Pilihan)**")
             uploaded_logo = st.file_uploader("Pilih imej Lencana Sekolah (PNG / JPG)", type=['png', 'jpg', 'jpeg'], key="p1_upload_logo_btn")
@@ -412,7 +405,6 @@ def render_page_1():
 
                     alamat_parts = [p.strip() for p in [alamat_1, alamat_2, negeri_negara.upper()] if p and p.strip()]
                     alamat_penuh = ", ".join(alamat_parts)
-                    clean_pin = admin_pin.strip() if admin_pin.strip() else "1234"
                     clean_ruj = no_rujukan.strip()
 
                     st.session_state['school_info'] = {
@@ -432,7 +424,6 @@ def render_page_1():
                         'no_rujukan': clean_ruj,
                         'ruj_kami': clean_ruj,
                         'cogan_kata': cogan_kata.strip(),
-                        'admin_pin': clean_pin,
                         'tahun_sesi': tahun_sesi,
                         'logo_base64': logo_b64
                     }
